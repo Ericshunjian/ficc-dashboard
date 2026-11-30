@@ -442,6 +442,18 @@ def update_ficc_yield_data():
 
     log.info("  开始处理 FICC 现券收益率数据...")
     df = pd.read_excel(FICC_EXCEL, sheet_name=0, header=None)
+    # Wind 现券表偶发局部未刷新：历史数据区出现 'Fetching...' 字符串（不止期限行）。
+    # 按缺失处理，并只用上一版产物回填「确实被 Fetching 覆盖的日期」，避免坏源抹掉历史。
+    _is_fetch = df.astype(str).eq('Fetching...')
+    _fetch_count = int(_is_fetch.to_numpy().sum())
+    _fetch_dates = set()
+    if _fetch_count:
+        _rows_fetch = _is_fetch.iloc[3:, 1:].any(axis=1)
+        for _dt in pd.to_datetime(df.iloc[3:, 0][_rows_fetch.to_numpy()], errors='coerce'):
+            if pd.notna(_dt):
+                _fetch_dates.add(_dt.strftime('%Y-%m-%d'))
+        df = df.mask(_is_fetch, float('nan'))
+        log.warning(f'  源表存在 {_fetch_count} 个 Fetching... 单元格（{len(_fetch_dates)} 个历史日期），按缺失处理，稍后从上一版回填')
 
     # Excel 结构：row 0=分类(期限分组), row 1=期限(数值), row 2=代码, row 3+=数据
     category_row = df.iloc[0].values
@@ -499,6 +511,29 @@ def update_ficc_yield_data():
             'dates': dates,
             'yields': yields,
         }
+
+    # Fetching 缺口回填：仅补回上一版已入库、且本次确被 Fetching 抹掉的历史点
+    if _fetch_count and _fetch_dates and os.path.exists(FICC_OUTPUT):
+        try:
+            with open(FICC_OUTPUT, encoding='utf-8') as _f:
+                _prev = json.load(_f)
+            _filled = 0
+            for _code, _s in series.items():
+                _p = _prev.get('series', {}).get(_code)
+                if not _p:
+                    continue
+                _have = dict(zip(_s['dates'], _s['yields']))
+                for _dt, _y in zip(_p.get('dates', []), _p.get('yields', [])):
+                    if _dt in _fetch_dates and _dt not in _have:
+                        _have[_dt] = _y
+                        _filled += 1
+                _pairs = sorted(_have.items())
+                _s['dates'] = [x[0] for x in _pairs]
+                _s['yields'] = [x[1] for x in _pairs]
+            log.warning(f'  已从上一版回填 {_filled} 个被 Fetching 覆盖的历史收益率点；'
+                        f'下次导出请等 Wind 刷新完再保存（否则每天都会重复回填）。')
+        except Exception as _e:
+            log.warning(f'  Fetching 历史回填失败，保持新源有效点: {_e}')
 
     # 期限分组：按 Excel 中出现的顺序保留所有分类（不再硬编码）
     terms_sorted = {}
