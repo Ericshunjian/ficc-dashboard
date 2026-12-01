@@ -1,9 +1,9 @@
 {
-  "asof": "2026-11-30",
+  "asof": "2026-12-01",
   "selection_end": "2026-11-24",
   "start": "2021-01-04",
   "source": "中金所盘后数据",
-  "close_change": 0.042,
+  "close_change": 0.04,
   "strategies": [
     {
       "key": "PA-COMB50-v1",
@@ -27,7 +27,7 @@
           "action": "维持空仓",
           "entry": null,
           "drivers": {
-            "pct": 0.8,
+            "pct": 0.4,
             "long_change": null,
             "short_change": null
           }
@@ -44,21 +44,21 @@
           "entry_rank": 0,
           "exit_rank": null,
           "entry_on_close_day": true,
-          "raw": "多",
-          "position": "空仓",
+          "raw": "无触发",
+          "position": "多",
           "contract": "TS2703",
-          "action": "下个交易日开盘做多",
-          "entry": null,
+          "action": "继续持多",
+          "entry": "2026-12-01",
           "drivers": {
             "pct": null,
-            "long_change": 438,
-            "short_change": -141
+            "long_change": -206,
+            "short_change": 57
           }
         }
       ],
-      "raw": "多",
-      "position": "空仓",
-      "action": "平安回踩五日·转弱退出 维持空仓、平安多增空减·三日 下个交易日开盘做多 TS2703",
+      "raw": "无触发",
+      "position": "多 50%",
+      "action": "平安回踩五日·转弱退出 维持空仓、平安多增空减·三日 继续持多 TS2703",
       "contract": null,
       "entry": null,
       "color": "#2e65c2",
@@ -88,7 +88,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.8,
+        "pct": 0.4,
         "long_change": null,
         "short_change": null
       },
@@ -119,7 +119,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.116667,
+        "pct": 1.0,
         "long_change": null,
         "short_change": null
       },
@@ -150,7 +150,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.05,
+        "pct": 0.2,
         "long_change": null,
         "short_change": null
       },
@@ -176,14 +176,14 @@
       "exit_rank": null,
       "entry_on_close_day": true,
       "raw": "无触发",
-      "position": "多",
-      "contract": "TS2703",
-      "action": "下个交易日开盘平仓",
-      "entry": "2026-11-26",
+      "position": "空仓",
+      "contract": null,
+      "action": "维持空仓",
+      "entry": null,
       "drivers": {
         "pct": null,
-        "long_change": 1343,
-        "short_change": 3128
+        "long_change": 2204,
+        "short_change": 2869
       },
       "color": "#8a6408",
       "cost": 0,
@@ -197,8 +197,8 @@
   ],
   "forward": {
     "after": "2026-11-24",
-    "sessions": 3,
-    "closed": 0
+    "sessions": 4,
+    "closed": 1
   },
   "activity": {
     "year": "2026",
@@ -618,6 +618,23 @@
       },
       "PA-FLOW3-v1": {
         "trades": [
+          {
+            "策略key": "PA-FLOW3-v1",
+            "策略": "平安多增空减·三日",
+            "合约": "TS2703",
+            "信号日": "2026-11-30",
+            "开仓日": "2026-12-01",
+            "开仓价": 102.736,
+            "平仓信号日": null,
+            "平仓日": null,
+            "平仓价": null,
+            "平仓时点": null,
+            "平仓原因": null,
+            "方向": "多",
+            "盈亏点数": null,
+            "状态": "持仓中",
+            "来源": "前瞻模拟"
+          },
           {
             "策略key": "PA-FLOW3-v1",
             "策略": "平安多增空减·三日",
@@ -1479,14 +1496,14 @@
             "信号日": "2026-11-25",
             "开仓日": "2026-11-26",
             "开仓价": 102.69,
-            "平仓信号日": null,
-            "平仓日": null,
-            "平仓价": null,
-            "平仓时点": null,
-            "平仓原因": null,
+            "平仓信号日": "2026-11-30",
+            "平仓日": "2026-12-01",
+            "平仓价": 102.736,
+            "平仓时点": "开盘",
+            "平仓原因": "净多日变动转负开盘",
             "方向": "多",
-            "盈亏点数": null,
-            "状态": "持仓中",
+            "盈亏点数": 0.046,
+            "状态": "已兑现",
             "来源": "前瞻模拟"
           },
           {
