@@ -241,6 +241,62 @@
           "contract": null,
           "action": "维持空仓"
         }
+      },
+      "2026-12-02": {
+        "PA-DIP5-EXIT20-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": true,
+          "pct": 0.166667,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "PA-FLOW3-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": null,
+          "long_change": -160,
+          "short_change": 781,
+          "position": "多",
+          "entry": "2026-12-01",
+          "contract": "TS2703",
+          "action": "继续持多"
+        },
+        "TOP5-TREND60-DIP5-Q70-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.116667,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP20-TREND60-DIP5-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.166667,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP20-FLOW3-NEG-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": true,
+          "pct": null,
+          "long_change": 761,
+          "short_change": 1709,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        }
       }
     },
     "records": [
