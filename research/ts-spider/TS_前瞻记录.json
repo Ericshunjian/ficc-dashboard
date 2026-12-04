@@ -353,6 +353,62 @@
           "contract": null,
           "action": "维持空仓"
         }
+      },
+      "2026-12-04": {
+        "PA-DIP5-EXIT20-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.566667,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "PA-FLOW3-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": null,
+          "long_change": 24,
+          "short_change": 126,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP5-TREND60-DIP5-Q70-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.216667,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP20-TREND60-DIP5-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.483333,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP20-FLOW3-NEG-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": true,
+          "pct": null,
+          "long_change": -98,
+          "short_change": 54,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        }
       }
     },
     "records": [
@@ -370,6 +426,22 @@
         "平仓原因": "净多日变动转负开盘",
         "方向": "多",
         "盈亏点数": 0.046,
+        "状态": "已兑现"
+      },
+      {
+        "策略key": "PA-FLOW3-v1",
+        "策略": "平安多增空减·三日",
+        "合约": "TS2703",
+        "信号日": "2026-11-30",
+        "开仓日": "2026-12-01",
+        "开仓价": 102.736,
+        "平仓信号日": null,
+        "平仓日": "2026-12-04",
+        "平仓价": 102.752,
+        "平仓时点": "收盘",
+        "平仓原因": "计划日收盘",
+        "方向": "多",
+        "盈亏点数": 0.016,
         "状态": "已兑现"
       }
     ]
