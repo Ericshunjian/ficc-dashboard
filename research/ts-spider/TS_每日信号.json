@@ -1,5 +1,5 @@
 {
-  "asof": "2026-12-08",
+  "asof": "2026-12-09",
   "selection_end": "2026-11-24",
   "start": "2021-01-04",
   "source": "中金所盘后数据",
@@ -27,7 +27,7 @@
           "action": "维持空仓",
           "entry": null,
           "drivers": {
-            "pct": 0.333333,
+            "pct": 0.416667,
             "long_change": null,
             "short_change": null
           }
@@ -51,8 +51,8 @@
           "entry": null,
           "drivers": {
             "pct": null,
-            "long_change": -471,
-            "short_change": 39
+            "long_change": -161,
+            "short_change": 182
           }
         }
       ],
@@ -88,7 +88,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.333333,
+        "pct": 0.416667,
         "long_change": null,
         "short_change": null
       },
@@ -119,7 +119,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.683333,
+        "pct": 0.366667,
         "long_change": null,
         "short_change": null
       },
@@ -150,7 +150,7 @@
       "action": "维持空仓",
       "entry": null,
       "drivers": {
-        "pct": 0.633333,
+        "pct": 0.533333,
         "long_change": null,
         "short_change": null
       },
@@ -182,8 +182,8 @@
       "entry": null,
       "drivers": {
         "pct": null,
-        "long_change": -597,
-        "short_change": -703
+        "long_change": 1046,
+        "short_change": 1193
       },
       "color": "#8a6408",
       "cost": 0,
@@ -197,7 +197,7 @@
   ],
   "forward": {
     "after": "2026-11-24",
-    "sessions": 9,
+    "sessions": 10,
     "closed": 2
   },
   "activity": {
