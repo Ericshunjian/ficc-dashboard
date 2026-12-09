@@ -492,8 +492,9 @@ def update_ficc_yield_data():
     data.columns = ['date'] + [f'c{c}' for c in range(1, df.shape[1])]
     data['date'] = pd.to_datetime(data['date'])
     today = pd.Timestamp.now().normalize()
-    data = data[data['date'] <= today].copy()
-    log.info(f"  过滤到今天 ({today.date()}) 后行数: {len(data)}")
+    # Wind 文件是「前一交易日收盘、当天导出」：当日行属未收盘占位，严格剔除（< today）。
+    data = data[data['date'] < today].copy()
+    log.info(f"  过滤到前一交易日 ({today.date()}) 后行数: {len(data)}")
 
     # 构建每只债券时间序列，过滤 0/NaN
     series = {}
@@ -645,7 +646,9 @@ def _parse_curve_sheet(df):
     data['date'] = pd.to_datetime(data['date'], errors='coerce')
     data = data[data['date'].notna()].copy()
     today = pd.Timestamp.now().normalize()
-    data = data[data['date'] <= today].copy()
+    # 中午导出时「基准」sheet 会带当日占位行（FR007/SHIBOR 已有值、10年国债/DR001 仍为 0），
+    # 保留会把曲线 JSON 末日推到今天并造成序列日期不对齐；严格剔除 >= 运行日的数据。
+    data = data[data['date'] < today].copy()
 
     series = {}
     for c, short in col_names.items():
