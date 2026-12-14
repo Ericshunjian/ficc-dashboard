@@ -77,12 +77,13 @@ footer{padding:2px 1px 8px}.empty{padding:10px 0;color:var(--muted)}
 <p class="note">前五、前二十分别加总多头排名和空头排名的前 5 名或前 20 名持仓，再计算净多头。</p>
 </section>
 <section class="panel" aria-labelledby="nav-title">
-<div class="heading"><h2 id="nav-title">净值对比</h2><label class="muted">区间 <select id="range">
+<div class="heading"><h2 id="nav-title">净值对比 · 固定手数，不复利</h2><label class="muted">区间 <select id="range">
 <option value="all">全样本</option><option value="since2024">2024 年起</option><option value="year">今年以来</option><option value="recent">近 120 个交易日</option></select></label></div>
 <svg id="chart" viewBox="0 0 900 255" role="img" aria-label="所选策略与持有到期基准的累计净值曲线"></svg>
 <div class="legend" id="legend" role="group" aria-label="显示或隐藏净值曲线"></div>
-<p class="note">点击图例隐藏或恢复曲线。策略与基准统一按固定名义本金、零手续费与滑点、逐日盯市。切换区间后从 1 重新计算。</p>
-<p class="note">持有到期基准买入最近季月 TS，到期按交易所结算价计值，下一交易日开盘换月。</p>
+<p class="note">点击图例隐藏或恢复曲线。净值 = 1 + 区间累计盈亏 ÷ 固定初始本金。按日盯市，计入区间首日盈亏，不计手续费和滑点。</p>
+<p class="note">单策略每笔 5 手，持有到期基准每次买入 5 手，两者本金均为 1,000 万元。平安等权组合每个子策略各用 1,000 万元，每笔 5 手，合计本金 2,000 万元。</p>
+<p class="note">基准做多最近季月 TS，到期按交易所结算价计值，下一交易日开盘买入下一季月，换月价差不计入盈亏。</p>
 </section>
 <section class="panel" id="pingan-quantiles" aria-labelledby="quantile-title">
 <div class="heading"><h2 id="quantile-title">平安净多日变动分位</h2>
@@ -109,7 +110,7 @@ footer{padding:2px 1px 8px}.empty{padding:10px 0;color:var(--muted)}
 <div class="heading"><h2 id="trade-history-title">今年以来开平仓</h2><span class="muted" id="trade-span"></span></div>
 <p class="rule-note">点击策略名展开，表内可滚动。历史回放列出成交对应的信号，前瞻模拟另列首次发布的开平仓动作。</p>
 <div class="history" id="history-list"></div>
-<p class="note">组合按腿列原始盈亏点数，净值里两腿各按 50% 计。组合内的五日腿与单列五日版是同一条记录。</p>
+<p class="note">每笔固定开平 5 手。组合分别列出两个子策略的原始盈亏点数，各按 50% 计入组合净值。五日策略单独展示时沿用同一笔交易。</p>
 </section>
 <footer><div class="links"><a href="../../">FICC 看板</a><a href="TS_每日信号.json">信号 JSON</a><a href="TS_前瞻记录.json">前瞻记录</a></div></footer>
 </main>
@@ -124,7 +125,8 @@ $('delta').textContent='TS 日变动 '+(d.close_change>0?'+':'')+d.close_change.
 $('span').textContent=d.start+' 至 '+d.selection_end;
 $('forward').textContent='前瞻模型在 '+d.forward.after+' 归案后从空仓起算，已发布 '+d.forward.sessions+' 日信号，已平仓 '+d.forward.closed+' 笔。';
 const signed=v=>v>0?'+'+v:String(v);
-const action=s=>esc(s.action)+(s.contract?' <strong>'+esc(s.contract)+'</strong>':'');
+const orderText=a=>esc(a)+(['下个交易日开盘做多','下个交易日开盘平仓','下个交易日收盘平仓'].includes(a)?' 5 手':'');
+const action=s=>orderText(s.action)+(s.contract?' <strong>'+esc(s.contract)+'</strong>':'');
 $('signals').innerHTML=d.strategies.map(s=>{
   const kind={多:'long',数据缺失:'missing'}[s.raw]||'';
   const signal={多:'满足',无触发:'未满足',数据缺失:'数据缺失'}[s.raw];
@@ -138,16 +140,17 @@ $('signals').innerHTML=d.strategies.map(s=>{
     detail=s.drivers.pct===null?'分位缺失':'分位 '+pct(s.drivers.pct);
   }
   const next=s.legs?'<ul class="leg-actions">'+s.legs.map(leg=>'<li><small>'+esc(leg.name)+'</small> '+action(leg)+'</li>').join('')+'</ul>':action(s);
+  const lots=(s.legs||[s]).filter(leg=>leg.position==='多').length*5;
   return '<tr><td><a class="strategy" href="#'+esc(s.key)+'">'+esc(s.name)+'</a></td>'+
   '<td data-label="开仓条件"><span class="status '+kind+'">'+esc(signal)+'</span> <small>'+esc(detail)+'</small></td>'+
-  '<td data-label="仓位">'+esc(s.position)+(s.entry?' <small>'+esc(s.entry)+' 开仓</small>':'')+'</td>'+
+  '<td data-label="仓位">'+(lots?'多 '+lots+' 手':esc(s.position))+(s.entry?' <small>'+esc(s.entry)+' 开仓</small>':'')+'</td>'+
   '<td data-label="下一步">'+next+'</td></tr>';
 }).join('');
 function tradeRules(s){
   const entry=(s.flow_entry?esc(s.seat)+'多头增仓、空头减仓，TS 涨跌不限。':
     esc(s.seat)+'净多头日变动分位至少 '+(100*s.entry_rank)+'%，'+
     (s.require_down?'且 TS 当日收跌。':'TS 涨跌不限。')+
-    (s.trend_window?'另要求昨日收盘高于截至昨日的 '+s.trend_window+' 日收盘均线。':''))+'T+1 开盘做多。';
+    (s.trend_window?'另要求昨日收盘高于截至昨日的 '+s.trend_window+' 日收盘均线。':''))+'T+1 开盘买入 5 手。';
   const scheduled='T+'+(s.hold+1)+' 收盘平仓。';
   const trigger=s.negative_exit?'净多头日变动小于零':s.exit_rank===null?'':'分位低于 '+(100*s.exit_rank)+'%';
   const exit=trigger?'默认 '+scheduled+'持仓期间若盘后'+trigger+'，下个交易日开盘平仓。开盘缺价则等待下一次有效退出，最迟在计划日收盘平仓。':'固定 '+scheduled;
@@ -155,7 +158,7 @@ function tradeRules(s){
     '<dt>再开仓</dt><dd>'+(s.entry_on_close_day?'平仓日收盘后可发出次日信号。':'平仓日跳过新信号，从下一交易日收盘开始重新判断。')+'</dd></dl>';
 }
 $('rule-grid').innerHTML=d.strategies.map(s=>{
-  const rules=s.legs?'<p class="rule-note">两条腿各占 50% 名义仓位，各自开平仓。空出的份额留现金。</p>'+
+  const rules=s.legs?'<p class="rule-note">两个子策略独立开平仓，各固定 5 手。只有一个持仓时共 5 手，同时持仓时共 10 手。空闲资金不调给另一方。</p>'+
     s.legs.map(leg=>'<h4>'+esc(leg.name)+'</h4>'+tradeRules(leg)).join(''):tradeRules(s);
   return '<article class="rule-card" id="'+esc(s.key)+'"><h3>'+esc(s.name)+'</h3>'+rules+'</article>';
 }).join('');
@@ -191,7 +194,7 @@ $('history-list').innerHTML=d.strategies.map(s=>{
     ['来源','合约','开仓信号日','开仓成交','平仓成交','平仓原因 / 信号日','盈亏（点）'],
     trades.map(t=>tradeRow(t,!!s.legs)).join('')):'<p class="empty">今年暂无成交记录。</p>';
   const signalsTable=orders.length?historyTable(s.name,'前瞻开平仓信号',['信号日','动作','合约'],
-    orders.map(o=>'<tr><td class="number">'+esc(o.日期)+'</td><td>'+esc(o.动作)+
+    orders.map(o=>'<tr><td class="number">'+esc(o.日期)+'</td><td>'+orderText(o.动作)+
       sub(s.legs?o.leg:'')+'</td><td>'+valueOrDash(o.合约)+'</td></tr>').join(''),'orders'):
     '<p class="empty">今年暂无已发布的前瞻开平仓动作。</p>';
   return '<details><summary>'+esc(s.name)+'<small>'+trades.length+' 笔记录</small></summary>'+
@@ -225,7 +228,8 @@ function plot(){
   $('chart').setAttribute('viewBox','0 0 '+width+' 255');
   const curves=series.filter(s=>visible.has(s.name)).map(s=>{
     const curve=d.nav[s.name], base=start?curve[start-1]:1;
-    return {...s, values:curve.slice(start).map(x=>x/base)};
+    // Subtract prior P&L so every interval uses the original fixed capital.
+    return {...s, values:curve.slice(start).map(x=>1+(x-base))};
   });
   if(!curves.length){
     $('chart').innerHTML='<text x="'+(width/2)+'" y="125" text-anchor="middle">点击图例显示净值曲线</text>';
