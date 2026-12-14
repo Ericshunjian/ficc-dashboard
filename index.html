@@ -192,12 +192,22 @@
     font-size: 12px;
     color: var(--text-secondary);
   }
-  .footer .visit-stats {
-    margin-top: 8px;
-    font-size: 11px;
-    color: #b0b8c4;
-    letter-spacing: 0.5px;
+  .visit-stats {
+    margin: 16px auto 0;
+    font-variant-numeric: tabular-nums;
+    color: #51617b;
+    line-height: 1.9;
   }
+  .visit-stats .counts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 2px 20px;
+  }
+  .visit-stats b { font-size: 17px; margin: 0 3px; color: #254a84; }
+  .visit-stats .high { color: #a4560a; }
+  .visit-stats small { display: block; font-size: 11px; color: #667589; }
 
   /* Responsive */
   @media (max-width: 1024px) {
@@ -366,54 +376,79 @@
   <div class="footer">
     数据每日 9:30 自动更新 · 仅用于研究辅助，不构成投资建议
     <div class="visit-stats">
-      <span id="week-stats">访问统计加载中…</span>
+      <div class="counts" role="status" aria-live="polite">
+        <span id="counter-date">今日首页</span>
+        <span>浏览 <b id="today-pv">—</b> 次</span>
+        <span>访客估计 <b id="today-uv">—</b></span>
+        <span>本浏览器 <b id="browser-pv">—</b> 次</span>
+      </div>
+      <small id="counter-info">正在读取访问统计…</small>
+      <noscript>请启用 JavaScript 查看统计。</noscript>
     </div>
   </div>
 </div>
-
 <script>
-(function () {
-  // ISO 周（周一起始）：返回 yyyywW 形式的数字 key
-  function isoWeekKey(d) {
-    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    var day = (t.getUTCDay() + 6) % 7; // 周一=0
-    t.setUTCDate(t.getUTCDate() - day + 3); // 本周四（ISO 周锚点）
-    var firstThu = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
-    var fday = (firstThu.getUTCDay() + 6) % 7;
-    firstThu.setUTCDate(firstThu.getUTCDate() - fday + 3);
-    var week = 1 + Math.round((t - firstThu) / 6048e5);
-    return t.getUTCFullYear() * 100 + week;
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const info = el('counter-info');
+  if (location.origin !== 'https://ericshunjian.github.io' ||
+      !/^\/ficc-dashboard\/(index\.html)?$/.test(location.pathname)) {
+    info.textContent = '仅统计线上首页。';
+    return;
   }
-  function mondayLabel(d) {
-    var t = new Date(d.getTime());
-    var day = (t.getDay() + 6) % 7;
-    t.setDate(t.getDate() - day);
-    return (t.getMonth() + 1) + '月' + t.getDate() + '日';
-  }
-  window.BusuanziCallback = function (data) {
-    var el = document.getElementById('week-stats');
+
+  // One page counter per Beijing day. Do not transmit URLs, queries or fragments.
+  const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  el('counter-date').textContent = day.slice(5).replace('-', '/') + ' · 今日首页';
+  const storageKey = 'ficc.home.daily.v1';
+  function read() {
     try {
-      var wk = isoWeekKey(new Date());
-      var KEY = 'ficc_week_stats';
-      var base = null;
-      try { base = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-      if (!base || base.week !== wk) {
-        // 新的一周：以当前累计值为基线，从 0 重新计
-        base = { week: wk, uv: data.site_uv, pv: data.site_pv, since: mondayLabel(new Date()) };
-        localStorage.setItem(KEY, JSON.stringify(base));
-      }
-      var wPv = Math.max(0, data.site_pv - base.pv);
-      var wUv = Math.max(0, data.site_uv - base.uv);
-      el.innerHTML = '本周（' + base.since + '起）：访问量 <b>' + wPv + '</b> 次 · 访客 <b>' + wUv + '</b> 人' +
-        '　｜　累计：' + data.site_pv + ' 次 · ' + data.site_uv + ' 人';
-    } catch (e) {
-      el.textContent = '累计访问 ' + data.site_pv + ' 次 · ' + data.site_uv + ' 人';
+      const v = JSON.parse(localStorage.getItem(storageKey));
+      if (v?.day === day && Number.isSafeInteger(v.count) && v.count >= 0) return v;
+    } catch {}
+    return {day, count: 0};
+  }
+  function save(v) {
+    try { localStorage.setItem(storageKey, JSON.stringify(v)); return true; }
+    catch { return false; }
+  }
+  async function count() {
+    const state = read();
+    const headers = {'X-Bsz-Referer': location.origin + '/ficc-dashboard/home/' + day};
+    if (typeof state.id === 'string' && state.id.length < 500) {
+      headers.Authorization = 'Bearer ' + state.id;
     }
-  };
-  var s = document.createElement('script');
-  s.src = 'https://busuanzi.ibruce.info/busuanzi?jsonpCallback=BusuanziCallback';
-  s.onerror = function () { document.getElementById('week-stats').textContent = ''; };
-  document.body.appendChild(s);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch('https://bsz.iirose.cn/api', {
+        method: 'POST', headers, credentials: 'omit', referrerPolicy: 'no-referrer',
+        redirect: 'error', cache: 'no-store', signal: controller.signal
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      const {page_pv: pv, page_uv: uv} = result.data || {};
+      if (!result.success || !Number.isSafeInteger(pv) || !Number.isSafeInteger(uv) ||
+          pv < 1 || uv < 1 || uv > pv) throw Error();
+      const updated = read();
+      updated.id = response.headers.get('Set-Bsz-Identity') || updated.id;
+      updated.count++;
+      if (save(updated)) el('browser-pv').textContent = updated.count;
+      el('today-pv').textContent = pv;
+      el('today-uv').textContent = uv;
+      if (pv > 5) el('today-pv').classList.add('high');
+      if (uv > 2) el('today-uv').classList.add('high');
+      info.textContent = '北京时间 · 截至本次加载，刷新计次。访客为估计值，仅统计首页。';
+    } catch {
+      info.textContent = '访问统计暂不可用，请稍后查看。';
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  // Serialize simultaneous first visits to reuse the counter's anonymous ID.
+  if (navigator.locks) navigator.locks.request(storageKey, count).catch(count);
+  else count();
 })();
 </script>
 </body>
