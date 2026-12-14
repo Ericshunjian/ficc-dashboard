@@ -41,13 +41,39 @@ tbody th{background:#fff;color:var(--line);font-weight:600}
   .panel{margin:12px 0;padding:13px}.caption h2{font-size:14px}
   canvas{height:270px}th,td{padding:8px;font-size:13px}.tools{gap:6px}select,button{font-size:12px}
 }
+#private-toggle{color:#284e80;border-color:#b2c5df;margin-left:16px;display:inline-flex;align-items:center;gap:6px}
+#private-toggle svg{width:14px;height:14px}
+#vault{box-sizing:border-box;max-width:calc(100vw - 24px);width:440px;max-height:88vh;max-height:88dvh;overflow:auto;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 16px 80px #0b1b3733;padding:0;color:#21354f}
+#vault::backdrop{background:rgba(14,30,55,.42)}
+#vault[open]{display:flex;flex-direction:column}
+#vault.unlocked{width:820px}
+#vault header{padding:15px 20px;border-bottom:1px solid #e3eaf2;margin:0;gap:8px}
+#vault header button{font-size:13px;display:flex;gap:4px;align-items:center}
+#vault main{padding:18px 20px;overflow:auto;margin:0;max-width:none;overscroll-behavior:contain}
+#vault label{display:block;font-weight:600;margin:0 0 5px}
+#vault input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #b2c5df;border-radius:6px;padding:10px 12px;font:inherit}
+#vault input:focus{outline:2px solid #346cb0}
+#vault #unlock{width:100%;padding:9px 12px;background:#235c9c;color:white;border:none;border-radius:6px}
+#vault button:disabled{opacity:.6;cursor:wait}
+#vault #feedback{min-height:22px;margin:6px 0;color:#a73829;font-size:13px}
+#vault h3{margin:14px 0 6px;font-size:15px;color:#214f86}
+#vault p{margin:6px 0;line-height:1.7}
+#vault table th,#vault table td{padding:7px 10px;font-size:13px;text-align:left}
+#vault tbody th{color:#235c9c}
+#vault .box{overflow:auto;max-height:36vh}
+#vault .box thead th{position:sticky;top:0}
+#vault .tools{margin:10px 0}
+#vault .small{font-size:12px;color:#5a6a81}
+#vault [hidden]{display:none}
+@media(max-width:540px){#private-toggle{margin-left:10px;font-size:12px}#vault main,#vault header{padding:12px 14px}}
+@media print{#vault,#private-toggle{display:none!important}}
 </style>
 </head>
 <body>
 <main>
   <header>
     <div><h1>TL · 策略表现</h1><div class="muted" id="range"></div></div>
-    <nav><a href="#returns">年度收益</a><a href="index.html">返回 FICC 首页 →</a></nav>
+    <nav><a href="#returns">年度收益</a><a href="index.html">返回 FICC 首页 →</a><button id="private-toggle" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="8" width="14" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v3"/></svg>开平仓详情</button></nav>
   </header>
   <div id="cards" class="cards"></div>
   <section class="panel">
@@ -70,6 +96,20 @@ tbody th{background:#fff;color:var(--line);font-weight:600}
   </section>
   <footer>历史回测快照，仅供研究。净值以 1 为起点，按月末及样本截止日展示。夏普比率按日收益年化，无风险利率取零。最大回撤按盘中权益统计，可能大于月度曲线所示回撤。未计手续费和滑点。</footer>
 </main>
+<dialog id="vault" aria-labelledby="vault-title">
+  <header><h2 id="vault-title">开平仓详情</h2><button id="vault-close" type="button">关闭</button></header>
+  <main>
+    <div id="challenge">
+      <div id="source"></div>
+      <label for="secret">访问密码</label>
+      <input id="secret" type="password" autocomplete="off" spellcheck="false" maxlength="128" placeholder="请输入密码">
+      <div id="feedback" role="status" aria-live="polite"></div>
+      <button id="unlock" type="button">解锁查看</button>
+      <p class="small">密码仅在本页使用。切换标签页、关闭窗口或静置 5 分钟会自动锁定。</p>
+    </div>
+    <div id="details" hidden></div>
+  </main>
+</dialog>
 <script id="summary" type="application/json">{"start":"2023-04-21","end":"2026-12-10","months":["2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"],"series":[{"name":"A","sharpe":1.81,"drawdown":3.01,"nav":[1.0028,0.9999,1.0116,1.0163,1.0367,1.0301,1.0198,1.0266,1.0505,1.0755,1.0941,1.078,1.0846,1.082,1.1004,1.1158,1.1197,1.1432,1.134,1.1556,1.1956,1.2189,1.2142,1.2085,1.2404,1.2262,1.2453,1.239,1.2397,1.2233,1.2433,1.2344,1.2435,1.2481,1.2403,1.2372,1.2579,1.2696,1.2599,1.27,1.272,1.2757,1.2766,1.278,1.2928]},{"name":"B","sharpe":1.66,"drawdown":2.81,"nav":[1.0028,0.9996,1.0106,1.0149,1.0322,1.0219,1.0159,1.0162,1.0285,1.0517,1.0687,1.0533,1.0592,1.0557,1.0729,1.0884,1.0854,1.1084,1.0883,1.1099,1.1486,1.1719,1.1672,1.1615,1.1916,1.1874,1.2059,1.1996,1.2003,1.1831,1.2044,1.1896,1.1987,1.2048,1.1971,1.194,1.2139,1.2256,1.2261,1.2362,1.2371,1.2384,1.2393,1.2407,1.2555]},{"name":"C","sharpe":1.54,"drawdown":4.85,"nav":[1.0028,0.9999,1.0116,1.0169,1.0381,1.0295,1.024,1.0313,1.0556,1.0806,1.0998,1.0868,1.0928,1.0914,1.1156,1.1328,1.134,1.1568,1.1479,1.1608,1.1904,1.1916,1.1828,1.1877,1.2157,1.1886,1.2001,1.1953,1.1978,1.1847,1.2005,1.1876,1.1923,1.1969,1.1908,1.189,1.2101,1.2218,1.2151,1.2268,1.2302,1.2346,1.2378,1.2392,1.254]}]}</script>
 <script>
 'use strict';
@@ -210,6 +250,169 @@ plot.addEventListener('keydown',e=>{
 });
 $('view').onchange=reset;$('reset').onclick=reset;plot.ondblclick=reset;
 reset();new ResizeObserver(draw).observe(plot);
+</script>
+<script>
+(()=>{
+  'use strict';
+  const get=id=>document.getElementById(id);
+  const box=get('vault'),details=get('details'),challenge=get('challenge');
+  const secret=get('secret'),button=get('unlock'),feedback=get('feedback');
+  const source=get('source'),close=get('vault-close');
+  const storage='ficc.tl.private.v1';
+  const expected='01c945be5b5f9fdf9bae9618b80a97ae14134bc3a78a5855322b95475d92c251';
+  let packet='',timer,version=0;
+  const node=(tag,text,cls)=>{
+    const element=document.createElement(tag);
+    if(text!=null)element.textContent=text;
+    if(cls)element.className=cls;
+    return element;
+  };
+  function table(rows,cls='scroll'){
+    const wrap=node('div',null,cls),grid=node('table');
+    const head=grid.createTHead().insertRow();
+    for(const title of rows[0])head.append(node('th',title));
+    const body=grid.createTBody();
+    for(const values of rows.slice(1)){
+      const row=body.insertRow();
+      for(const value of values)row.insertCell().textContent=value;
+    }
+    wrap.append(grid);return wrap;
+  }
+  function showReport(data,remembered){
+    details.replaceChildren();
+    get('vault-title').textContent=data.title;
+    details.append(node('p',data.note,'small'),table(data.matrix));
+    for(const [heading,...lines] of data.sections){
+      details.append(node('h3',heading));
+      for(const line of lines)details.append(node('p',line));
+    }
+    const filter=node('div',null,'tools');
+    const strategy=node('select'),year=node('select'),total=node('span',null,'small');
+    strategy.setAttribute('aria-label','方案');year.setAttribute('aria-label','年份');
+    for(const name of ['A','B','C'])strategy.add(new Option('策略 '+name,name));
+    if(get('view').value!=='all')strategy.value=get('view').value;
+    for(const y of new Set(data.ledger.map(row=>row[1].slice(0,4))))year.add(new Option(y,y));
+    year.add(new Option('全部年份','all'));
+    filter.append(strategy,year,total);
+    const history=node('div');
+    function update(){
+      const rows=data.ledger.filter(row=>row[0]===strategy.value&&(year.value==='all'||row[1].startsWith(year.value)));
+      total.textContent=rows.length+' 笔';
+      history.replaceChildren(table([data.fields,...rows.map(row=>row.slice(1))],'box'));
+    }
+    strategy.onchange=year.onchange=update;update();
+    details.append(node('h3',data.caption),filter,history,node('p',data.memo,'small'));
+    if(remembered){
+      const remove=node('button','移除此浏览器的加密副本');
+      remove.type='button';
+      remove.onclick=()=>{
+        try{localStorage.removeItem(storage);lock();}
+        catch{remove.textContent='移除失败，请清除此网站的存储';}
+      };
+      details.append(remove);
+    }else details.append(node('p','本次未保存加密副本，下次请重新选择文件。','small'));
+    challenge.hidden=true;details.hidden=false;box.classList.add('unlocked');
+    close.textContent='锁定并关闭';close.focus();
+    box.querySelector('main').scrollTop=0;
+    resetTimer();
+  }
+  function resetTimer(){
+    clearTimeout(timer);
+    if(box.open&&!details.hidden)timer=setTimeout(lock,300000);
+  }
+  function clear(){
+    version++;clearTimeout(timer);
+    packet='';secret.value='';feedback.textContent='';
+    details.hidden=true;details.replaceChildren();source.replaceChildren();
+    challenge.hidden=false;box.classList.remove('unlocked');
+    get('vault-title').textContent='开平仓详情';close.textContent='关闭';
+    button.disabled=false;secret.disabled=false;button.textContent='解锁查看';
+  }
+  function lock(){clear();if(box.open)box.close();}
+  async function accept(value){
+    const v=++version;
+    secret.disabled=button.disabled=true;packet='';
+    try{
+      if(typeof value!=='string'||value.length>150000)throw Error();
+      const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      if(v!==version||!box.open)return;
+      if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==expected)throw Error();
+      packet=value;source.replaceChildren();
+      secret.disabled=button.disabled=false;feedback.textContent='';secret.focus();
+    }catch{
+      if(v===version)feedback.textContent='文件不匹配，请选择本期的 TL 私密入口文件。';
+    }
+  }
+  function openPanel(value){
+    clear();
+    if(!box.open)box.showModal();
+    secret.disabled=button.disabled=true;
+    if(!window.crypto?.subtle){feedback.textContent='请通过安全连接在新版浏览器中访问。';return;}
+    const input=node('input');
+    input.type='file';input.accept='.html';input.setAttribute('aria-label','选择私密入口文件');
+    input.onchange=async()=>{
+      const file=input.files[0],v=version;
+      if(!file)return;
+      try{
+        if(file.size>200000)throw Error();
+        const text=await file.text();
+        if(v!==version||!box.open)return;
+        const match=text.match(/<script id="tl-bundle" type="application\/octet-stream">([a-zA-Z0-9+/=]+)</);
+        await accept(match?.[1]);
+      }catch{if(v===version)feedback.textContent='无法读取文件，请重新选择。';}
+    };
+    source.append(node('p','首次使用，请选择本人保管的 TL 私密入口 HTML 文件。文件只在此浏览器内读取，解锁成功后保留加密副本。','small'),input);
+    try{value=value||localStorage.getItem(storage);}catch{}
+    if(value)accept(value);
+  }
+  async function reveal(){
+    if(!packet||button.disabled||!box.open)return;
+    if(!secret.value){feedback.textContent='请输入访问密码。';secret.focus();return;}
+    const v=++version;
+    const encoded=new TextEncoder(),pw=encoded.encode(secret.value);
+    secret.value='';secret.disabled=button.disabled=true;feedback.textContent='';
+    button.textContent='正在解锁…';
+    let plaintext;
+    try{
+      const raw=Uint8Array.from(atob(packet),c=>c.charCodeAt(0));
+      const pass=await crypto.subtle.importKey('raw',pw,'PBKDF2',false,['deriveKey']);
+      pw.fill(0);
+      const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:1200000,salt:raw.slice(0,24)},pass,{name:'AES-GCM',length:256},false,['decrypt']);
+      plaintext=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(24,36),additionalData:encoded.encode('ficc.tl.v1')},key,raw.slice(36)));
+      if(v!==version||!box.open||document.hidden)return;
+      const data=JSON.parse(new TextDecoder().decode(plaintext));
+      let saved=false;
+      try{localStorage.setItem(storage,packet);saved=true;}catch{}
+      showReport(data,saved);
+    }catch{
+      if(v===version&&box.open){
+        details.replaceChildren();feedback.textContent='解锁失败，请核对密码。';
+        secret.disabled=button.disabled=false;button.textContent='解锁查看';secret.focus();
+      }
+    }finally{pw.fill(0);plaintext?.fill(0);}
+  }
+  get('private-toggle').onclick=()=>openPanel();
+  close.onclick=lock;button.onclick=reveal;
+  secret.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();reveal();}};
+  box.addEventListener('cancel',e=>{e.preventDefault();lock();});
+  box.addEventListener('close',()=>{if(!box.open)clear();});
+  for(const event of ['pointerdown','keydown','scroll'])box.addEventListener(event,resetTimer,true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&box.open)lock();});
+  window.addEventListener('pagehide',lock);
+  window.addEventListener('storage',e=>{if(e.key===storage&&!e.newValue)lock();});
+  if(location.hash==='#activate'&&window.opener){
+    const parentWindow=window.opener;
+    history.replaceState(null,'',location.pathname);
+    function receive(e){
+      if(e.source!==parentWindow||e.origin!=='null'||e.data?.type!=='tl-local-v1')return;
+      window.removeEventListener('message',receive);
+      window.opener=null;openPanel(e.data.value);
+    }
+    window.addEventListener('message',receive);
+    parentWindow.postMessage('tl-ready-v1','*');
+  }
+})();
 </script>
 </body>
 </html>
