@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>TL 策略表现 · FICC 辅助分析平台</title>
+<link rel="stylesheet" href="curve_strategy.css">
+<style>
+body{background:#f6f8fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1190px;margin:0 auto;padding:30px 24px}
+header{margin-bottom:22px}nav a{display:inline-block;margin-left:16px}nav a:first-child{margin-left:0}
+h1{font-size:26px;letter-spacing:.3px}h2{margin:0;font-weight:600}
+.panel,.card{background:#fff;border-color:#dde5f0;border-radius:10px}
+.cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.card{border-top:3px solid var(--line);padding:14px 19px}
+.card h2{color:var(--line);font-size:15px}
+.caption,.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.caption span{color:#63748c;font-size:12px}
+.figures{display:grid;grid-template-columns:1fr 1fr 1fr;column-gap:8px;font-size:12px;margin:7px 0 0;color:#64748b}
+.figures div:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin-bottom:10px;border-bottom:1px solid #edf1f6;padding-bottom:7px}
+.figures dd{color:#203953;margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.figures div:first-child dd{font-size:29px;order:-1;letter-spacing:-.6px}
+.muted,footer{color:#62748a}.tools{gap:8px}select,button{cursor:pointer;font-size:13px}
+button:hover,select:hover{border-color:#718cbb}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #3569a7}
+#legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;margin:12px 0 2px;min-height:24px}
+#legend span:before{display:inline-block;content:"";width:20px;border-top:3px solid var(--line);vertical-align:middle;margin-right:6px}
+canvas{display:block;width:100%;height:336px;touch-action:none}
+output{display:block;min-height:30px;color:#29435e;font-variant-numeric:tabular-nums;font-size:13px;padding-top:4px}
+th,td{font-size:14px}th:not(:first-child),td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+tbody th{background:#fff;color:var(--line);font-weight:600}
+.scroll{margin-top:12px}tbody tr:last-child>*{border-bottom:0}footer{margin-bottom:18px}
+@media(max-width:780px){
+  main{padding:18px 13px}header{gap:6px}h1{font-size:22px}.cards{grid-template-columns:1fr;gap:8px}
+  .card{padding:9px 13px;border-top:1px solid #dde5f0;border-left:3px solid var(--line)}
+  .figures{grid-template-columns:1.2fr 1fr .9fr 1fr;margin-top:4px;gap:5px}
+  .figures div:first-child{grid-column:auto;display:block;border:none;padding:0;margin:0}
+  .figures div:first-child dd,.figures dd{font-size:15px;letter-spacing:0}
+  .panel{margin:12px 0;padding:13px}.caption h2{font-size:14px}
+  canvas{height:270px}th,td{padding:8px;font-size:13px}.tools{gap:6px}select,button{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>TL · 策略表现</h1><div class="muted" id="range"></div></div>
+    <nav><a href="#returns">年度收益</a><a href="index.html">返回 FICC 首页 →</a></nav>
+  </header>
+  <div id="cards" class="cards"></div>
+  <section class="panel">
+    <div class="controls">
+      <h2>累计净值</h2>
+      <div class="tools">
+        <select aria-label="选择策略" id="view"><option value="all">对比三套策略</option><option value="A">仅看策略 A</option><option value="B">仅看策略 B</option><option value="C">仅看策略 C</option></select>
+        <button type="button" id="reset">重置坐标</button>
+      </div>
+    </div>
+    <div id="legend"></div>
+    <canvas tabindex="0" id="plot" aria-label="三套策略的月度净值，按左右方向键查阅各月数据" aria-describedby="guide"></canvas>
+    <output id="readout"></output>
+    <div class="muted" id="guide">拖动横轴或纵轴可单独平移，拖动图中区域可同时移动。滚轮缩放，双击复位。</div>
+  </section>
+  <section class="panel" id="returns">
+    <h2>年度收益</h2>
+    <div class="scroll"><table><thead id="years"></thead><tbody id="rows"></tbody></table></div>
+    <p class="muted" id="coverage"></p>
+  </section>
+  <footer>历史回测快照，仅供研究。净值以 1 为起点，按月末及样本截止日展示。夏普比率按日收益年化，无风险利率取零。最大回撤按盘中权益统计，可能大于月度曲线所示回撤。未计手续费和滑点。</footer>
+</main>
+<script id="summary" type="application/json">{"start":"2023-04-21","end":"2026-12-10","months":["2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"],"series":[{"name":"A","sharpe":1.81,"drawdown":3.01,"nav":[1.0028,0.9999,1.0116,1.0163,1.0367,1.0301,1.0198,1.0266,1.0505,1.0755,1.0941,1.078,1.0846,1.082,1.1004,1.1158,1.1197,1.1432,1.134,1.1556,1.1956,1.2189,1.2142,1.2085,1.2404,1.2262,1.2453,1.239,1.2397,1.2233,1.2433,1.2344,1.2435,1.2481,1.2403,1.2372,1.2579,1.2696,1.2599,1.27,1.272,1.2757,1.2766,1.278,1.2928]},{"name":"B","sharpe":1.66,"drawdown":2.81,"nav":[1.0028,0.9996,1.0106,1.0149,1.0322,1.0219,1.0159,1.0162,1.0285,1.0517,1.0687,1.0533,1.0592,1.0557,1.0729,1.0884,1.0854,1.1084,1.0883,1.1099,1.1486,1.1719,1.1672,1.1615,1.1916,1.1874,1.2059,1.1996,1.2003,1.1831,1.2044,1.1896,1.1987,1.2048,1.1971,1.194,1.2139,1.2256,1.2261,1.2362,1.2371,1.2384,1.2393,1.2407,1.2555]},{"name":"C","sharpe":1.54,"drawdown":4.85,"nav":[1.0028,0.9999,1.0116,1.0169,1.0381,1.0295,1.024,1.0313,1.0556,1.0806,1.0998,1.0868,1.0928,1.0914,1.1156,1.1328,1.134,1.1568,1.1479,1.1608,1.1904,1.1916,1.1828,1.1877,1.2157,1.1886,1.2001,1.1953,1.1978,1.1847,1.2005,1.1876,1.1923,1.1969,1.1908,1.189,1.2101,1.2218,1.2151,1.2268,1.2302,1.2346,1.2378,1.2392,1.254]}]}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const report=JSON.parse($('summary').textContent);
+const palette=['#2564a9','#107a6e','#b55e1b'];
+const dates=[report.start,...report.months];
+dates[dates.length-1]=report.end;
+const pct=v=>(v*100).toFixed(2)+'%';
+const selected=()=>report.series.filter(s=>$('view').value==='all'||$('view').value===s.name);
+const periodEnds=new Map();
+report.months.forEach((m,i)=>periodEnds.set(m.slice(0,4),i));
+$('range').textContent='30 年期国债期货 · 历史回测　'+report.start+' 至 '+report.end;
+$('coverage').textContent='首年自 '+report.start+' 起，末年截至 '+report.end+'。各年按期初至期末净值变化计算，未折算为全年收益。';
+const heading=$('years').insertRow();
+for(const key of ['策略',...periodEnds.keys()]){
+  const h=document.createElement('th');h.scope='col';h.textContent=key;heading.append(h);
+}
+report.series.forEach((s,i)=>{
+  s.color=palette[i];
+  const last=s.nav.at(-1);
+  const card=document.createElement('article');
+  card.className='card';card.style.setProperty('--line',s.color);
+  card.innerHTML='<div class="caption"><h2>策略 '+s.name+'</h2><span>期末净值 '+last.toFixed(4)+'</span></div>';
+  const dl=document.createElement('dl');dl.className='figures';
+  const ytd=last/s.nav[Array.from(periodEnds.values()).at(-2)]-1;
+  for(const [field,value] of [['累计收益',pct(last-1)],['年化夏普',s.sharpe.toFixed(2)],['最大回撤',s.drawdown.toFixed(2)+'%'],[report.end.slice(0,4)+' 年收益',pct(ytd)]]){
+    const box=document.createElement('div');
+    box.innerHTML='<dt>'+field+'</dt><dd>'+value+'</dd>';dl.append(box);
+  }
+  card.append(dl);$('cards').append(card);
+  const row=$('rows').insertRow();row.style.setProperty('--line',s.color);
+  const h=document.createElement('th');h.scope='row';h.textContent='策略 '+s.name;row.append(h);
+  let previous=1;
+  for(const j of periodEnds.values()){
+    row.insertCell().textContent=pct(s.nav[j]/previous-1);previous=s.nav[j];
+  }
+  s.values=[1,...s.nav];
+});
+
+const plot=$('plot'),ctx=plot.getContext('2d');
+let axes,frame,drag,active;
+const end=dates.length-1;
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+function reset(){
+  const series=selected(),values=series.flatMap(s=>s.values);
+  active=end;drag=null;
+  const low=Math.min(...values),high=Math.max(...values),pad=(high-low)*.08;
+  axes={x0:-.3,x1:end+.5,y0:low-pad,y1:high+pad};
+  $('legend').replaceChildren();
+  for(const s of series){
+    const badge=document.createElement('span');badge.style.setProperty('--line',s.color);
+    badge.textContent='策略 '+s.name;$('legend').append(badge);
+  }
+  draw();
+}
+function draw(){
+  const {width:w,height:h}=plot.getBoundingClientRect();
+  if(!w||!h)return;
+  const dpr=window.devicePixelRatio||1;
+  if(plot.width!==Math.round(w*dpr)||plot.height!==Math.round(h*dpr)){
+    plot.width=Math.round(w*dpr);plot.height=Math.round(h*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  frame={left:49,right:w-10,top:13,bottom:h-30};
+  const {left:L,right:R,top:T,bottom:B}=frame,{x0,x1,y0,y1}=axes;
+  const x=i=>L+(R-L)*(i-x0)/(x1-x0),y=v=>B-(B-T)*(v-y0)/(y1-y0);
+  ctx.font='12px "Segoe UI",sans-serif';ctx.fillStyle='#60728a';
+  ctx.lineWidth=1;ctx.textAlign='right';
+  for(let j=0;j<=5;j++){
+    const tick=y0+(y1-y0)*j/5;
+    ctx.strokeStyle='#e4ebf1';ctx.beginPath();ctx.moveTo(L,y(tick));ctx.lineTo(R,y(tick));ctx.stroke();
+    ctx.fillText(tick.toFixed(3),L-6,y(tick)+4);
+  }
+  let last=-Infinity;
+  for(let j=0;j<=end;j++){
+    if(j<x0||j>x1)continue;
+    const px=clamp(x(j),L+17,R-22);
+    if(px-last<75)continue;
+    ctx.textAlign='center';ctx.fillText(dates[j].slice(0,7),px,B+21);last=px;
+  }
+  ctx.save();ctx.beginPath();ctx.rect(L,T,R-L,B-T);ctx.clip();
+  const visible=selected();
+  if(active>=x0&&active<=x1){
+    ctx.strokeStyle='#adbdcf';ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(x(active),T);ctx.lineTo(x(active),B);ctx.stroke();ctx.setLineDash([]);
+  }
+  for(const s of visible){
+    ctx.strokeStyle=s.color;ctx.lineWidth=2.25;ctx.lineJoin='round';ctx.beginPath();
+    s.values.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+    ctx.stroke();
+    ctx.beginPath();ctx.arc(x(active),y(s.values[active]),4,0,Math.PI*2);ctx.fillStyle=s.color;ctx.fill();
+    ctx.lineWidth=1.5;ctx.strokeStyle='white';ctx.stroke();
+  }
+  ctx.restore();
+  $('readout').textContent=[dates[active],...visible.map(s=>s.name+'  '+s.values[active].toFixed(4))].join('　·　');
+}
+function point(e){
+  const r=plot.getBoundingClientRect(),u=e.clientX-r.left,v=e.clientY-r.top;
+  return {u,v,mode:u<frame.left?'y':v>frame.bottom?'x':'both'};
+}
+function shift(lo,hi,amount,left,right){
+  const d=clamp(amount,left-hi,right-lo);
+  return [lo+d,hi+d];
+}
+plot.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  drag={...point(e),axes:{...axes}};plot.setPointerCapture(e.pointerId);
+});
+plot.addEventListener('pointermove',e=>{
+  const {u,v,mode}=point(e);
+  const w=frame.right-frame.left,h=frame.bottom-frame.top;
+  if(drag){
+    const a=drag.axes;
+    if(drag.mode!=='y')[axes.x0,axes.x1]=shift(a.x0,a.x1,(drag.u-u)*(a.x1-a.x0)/w,1,end-1);
+    if(drag.mode!=='x')[axes.y0,axes.y1]=shift(a.y0,a.y1,(v-drag.v)*(a.y1-a.y0)/h,.99,1.31);
+  }else{
+    plot.style.cursor=mode==='x'?'ew-resize':mode==='y'?'ns-resize':'crosshair';
+    if(mode==='both')active=clamp(Math.round(axes.x0+(u-frame.left)/w*(axes.x1-axes.x0)),0,end);
+  }
+  draw();
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])plot.addEventListener(name,()=>{drag=null});
+function zoom(lo,hi,portion,factor,min,max){
+  const size=clamp((hi-lo)*factor,min,max);
+  const start=lo+clamp(portion,0,1)*(hi-lo-size);return [start,start+size];
+}
+plot.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const {u,v,mode}=point(e),f=Math.exp(clamp(e.deltaY*.003,-.55,.55));
+  if(mode!=='y')[axes.x0,axes.x1]=zoom(axes.x0,axes.x1,(u-frame.left)/(frame.right-frame.left),f,3,end*2);
+  if(mode!=='x')[axes.y0,axes.y1]=zoom(axes.y0,axes.y1,(frame.bottom-v)/(frame.bottom-frame.top),f,.01,1.2);
+  draw();
+},{passive:false});
+plot.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();active=e.key==='Home'?0:e.key==='End'?end:clamp(active+(e.key==='ArrowLeft'?-1:1),0,end);draw();
+});
+$('view').onchange=reset;$('reset').onclick=reset;plot.ondblclick=reset;
+reset();new ResizeObserver(draw).observe(plot);
+</script>
+</body>
+</html>
