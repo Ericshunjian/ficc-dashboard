@@ -913,6 +913,62 @@
           "contract": null,
           "action": "维持空仓"
         }
+      },
+      "2026-12-18": {
+        "PA-DIP5-EXIT20-v1": {
+          "raw": "多",
+          "buy_contract": "TS2703",
+          "weak": false,
+          "pct": 0.766667,
+          "position": "空仓",
+          "entry": null,
+          "contract": "TS2703",
+          "action": "下个交易日开盘做多"
+        },
+        "PA-FLOW3-v1": {
+          "raw": "多",
+          "buy_contract": "TS2703",
+          "weak": false,
+          "pct": null,
+          "long_change": 205,
+          "short_change": -100,
+          "position": "空仓",
+          "entry": null,
+          "contract": "TS2703",
+          "action": "下个交易日开盘做多"
+        },
+        "TOP5-TREND60-DIP5-Q70-v1": {
+          "raw": "多",
+          "buy_contract": "TS2703",
+          "weak": false,
+          "pct": 0.8,
+          "position": "空仓",
+          "entry": null,
+          "contract": "TS2703",
+          "action": "下个交易日开盘做多"
+        },
+        "TOP20-TREND60-DIP5-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": false,
+          "pct": 0.433333,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        },
+        "TOP20-FLOW3-NEG-v1": {
+          "raw": "无触发",
+          "buy_contract": null,
+          "weak": true,
+          "pct": null,
+          "long_change": -2320,
+          "short_change": -2137,
+          "position": "空仓",
+          "entry": null,
+          "contract": null,
+          "action": "维持空仓"
+        }
       }
     },
     "records": [
@@ -946,6 +1002,22 @@
         "平仓原因": "计划日收盘",
         "方向": "多",
         "盈亏点数": 0.016,
+        "状态": "已兑现"
+      },
+      {
+        "策略key": "PA-FLOW3-v1",
+        "策略": "平安多增空减·三日",
+        "合约": "TS2703",
+        "信号日": "2026-12-14",
+        "开仓日": "2026-12-15",
+        "开仓价": 102.874,
+        "平仓信号日": null,
+        "平仓日": "2026-12-18",
+        "平仓价": 102.846,
+        "平仓时点": "收盘",
+        "平仓原因": "计划日收盘",
+        "方向": "多",
+        "盈亏点数": -0.028,
         "状态": "已兑现"
       }
     ]
