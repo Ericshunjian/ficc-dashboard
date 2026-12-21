@@ -1,9 +1,9 @@
 {
-  "asof": "2026-12-18",
+  "asof": "2026-12-21",
   "selection_end": "2026-11-24",
   "start": "2021-01-04",
   "source": "中金所盘后数据",
-  "close_change": -0.062,
+  "close_change": -0.04,
   "strategies": [
     {
       "key": "PA-COMB50-v1",
@@ -22,10 +22,10 @@
           "exit_rank": 0.2,
           "entry_on_close_day": true,
           "raw": "多",
-          "position": "空仓",
+          "position": "多",
           "contract": "TS2703",
-          "action": "下个交易日开盘做多",
-          "entry": null,
+          "action": "继续持多",
+          "entry": "2026-12-21",
           "drivers": {
             "pct": 0.766667,
             "long_change": null,
@@ -44,21 +44,21 @@
           "entry_rank": 0,
           "exit_rank": null,
           "entry_on_close_day": true,
-          "raw": "多",
-          "position": "空仓",
+          "raw": "无触发",
+          "position": "多",
           "contract": "TS2703",
-          "action": "下个交易日开盘做多",
-          "entry": null,
+          "action": "继续持多",
+          "entry": "2026-12-21",
           "drivers": {
             "pct": null,
-            "long_change": 205,
-            "short_change": -100
+            "long_change": -99,
+            "short_change": -447
           }
         }
       ],
       "raw": "多",
-      "position": "空仓",
-      "action": "平安回踩五日·转弱退出 下个交易日开盘做多 TS2703、平安多增空减·三日 下个交易日开盘做多 TS2703",
+      "position": "多 100%",
+      "action": "平安回踩五日·转弱退出 继续持多 TS2703、平安多增空减·三日 继续持多 TS2703",
       "contract": null,
       "entry": null,
       "color": "#2e65c2",
@@ -83,10 +83,10 @@
       "exit_rank": 0.2,
       "entry_on_close_day": true,
       "raw": "多",
-      "position": "空仓",
+      "position": "多",
       "contract": "TS2703",
-      "action": "下个交易日开盘做多",
-      "entry": null,
+      "action": "继续持多",
+      "entry": "2026-12-21",
       "drivers": {
         "pct": 0.766667,
         "long_change": null,
@@ -114,12 +114,12 @@
       "exit_rank": null,
       "entry_on_close_day": true,
       "raw": "多",
-      "position": "空仓",
+      "position": "多",
       "contract": "TS2703",
-      "action": "下个交易日开盘做多",
-      "entry": null,
+      "action": "继续持多",
+      "entry": "2026-12-21",
       "drivers": {
-        "pct": 0.8,
+        "pct": 0.966667,
         "long_change": null,
         "short_change": null
       },
@@ -144,13 +144,13 @@
       "entry_rank": 0.8,
       "exit_rank": null,
       "entry_on_close_day": true,
-      "raw": "无触发",
+      "raw": "多",
       "position": "空仓",
-      "contract": null,
-      "action": "维持空仓",
+      "contract": "TS2703",
+      "action": "下个交易日开盘做多",
       "entry": null,
       "drivers": {
-        "pct": 0.433333,
+        "pct": 0.966667,
         "long_change": null,
         "short_change": null
       },
@@ -182,8 +182,8 @@
       "entry": null,
       "drivers": {
         "pct": null,
-        "long_change": -2320,
-        "short_change": -2137
+        "long_change": -944,
+        "short_change": -2344
       },
       "color": "#8a6408",
       "cost": 0,
@@ -197,7 +197,7 @@
   ],
   "forward": {
     "after": "2026-11-24",
-    "sessions": 17,
+    "sessions": 18,
     "closed": 3
   },
   "activity": {
@@ -205,6 +205,23 @@
     "books": {
       "PA-DIP5-EXIT20-v1": {
         "trades": [
+          {
+            "策略key": "PA-DIP5-EXIT20-v1",
+            "策略": "平安回踩五日·转弱退出",
+            "合约": "TS2703",
+            "信号日": "2026-12-18",
+            "开仓日": "2026-12-21",
+            "开仓价": 102.836,
+            "平仓信号日": null,
+            "平仓日": null,
+            "平仓价": null,
+            "平仓时点": null,
+            "平仓原因": null,
+            "方向": "多",
+            "盈亏点数": null,
+            "状态": "持仓中",
+            "来源": "前瞻模拟"
+          },
           {
             "策略key": "PA-DIP5-EXIT20-v1",
             "策略": "平安回踩五日·转弱退出",
@@ -624,6 +641,23 @@
       },
       "PA-FLOW3-v1": {
         "trades": [
+          {
+            "策略key": "PA-FLOW3-v1",
+            "策略": "平安多增空减·三日",
+            "合约": "TS2703",
+            "信号日": "2026-12-18",
+            "开仓日": "2026-12-21",
+            "开仓价": 102.836,
+            "平仓信号日": null,
+            "平仓日": null,
+            "平仓价": null,
+            "平仓时点": null,
+            "平仓原因": null,
+            "方向": "多",
+            "盈亏点数": null,
+            "状态": "持仓中",
+            "来源": "前瞻模拟"
+          },
           {
             "策略key": "PA-FLOW3-v1",
             "策略": "平安多增空减·三日",
@@ -1083,6 +1117,23 @@
           {
             "策略key": "TOP5-TREND60-DIP5-Q70-v1",
             "策略": "前五顺势回踩五日",
+            "合约": "TS2703",
+            "信号日": "2026-12-18",
+            "开仓日": "2026-12-21",
+            "开仓价": 102.836,
+            "平仓信号日": null,
+            "平仓日": null,
+            "平仓价": null,
+            "平仓时点": null,
+            "平仓原因": null,
+            "方向": "多",
+            "盈亏点数": null,
+            "状态": "持仓中",
+            "来源": "前瞻模拟"
+          },
+          {
+            "策略key": "TOP5-TREND60-DIP5-Q70-v1",
+            "策略": "前五顺势回踩五日",
             "合约": "TS2612",
             "信号日": "2026-11-05",
             "开仓日": "2026-11-06",
@@ -1534,7 +1585,13 @@
             "来源": "历史回放"
           }
         ],
-        "orders": []
+        "orders": [
+          {
+            "日期": "2026-12-21",
+            "动作": "下个交易日开盘做多",
+            "合约": "TS2703"
+          }
+        ]
       },
       "TOP20-FLOW3-NEG-v1": {
         "trades": [
