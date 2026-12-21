@@ -29,6 +29,7 @@ from pathlib import Path
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 import jsonio  # JSON 幂等写入（无实质变化则跳过重写）
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 
 # ── PATH 兜底：某些 shell 环境（WorkBuddy shim 异常时）PATH 会丢失 Git Bash 的
 #    /mingw64/bin，导致 subprocess 调 git 报 "command not found" / 静默失败。
@@ -58,12 +59,12 @@ def _ensure_git_in_path():
 
 _ensure_git_in_path()
 
-BOND_DATA_EXCEL = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data.xlsx"
-OLD_BOND_DATA_EXCEL = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data_备份截至2025年.xlsx"
+BOND_DATA_EXCEL = _fp.BOND_DATA_EXCEL
+OLD_BOND_DATA_EXCEL = _fp.OLD_BOND_DATA_EXCEL
 BOND_DATA_OUTPUT = os.path.join(SCRIPT_DIR, "bond_trading_data.json")
-FICC_EXCEL = r"D:\工作1\研究课题\收益率曲线\FICC原始数据（现券）.xlsx"
+FICC_EXCEL = _fp.FICC_EXCEL
 FICC_OUTPUT = os.path.join(SCRIPT_DIR, "bond_yield_data.json")
-CURVE_EXCEL = r"D:\工作1\研究课题\收益率曲线\FICC原始数据（衍生品、收益率曲线）.xlsx"
+CURVE_EXCEL = _fp.CURVE_EXCEL
 CURVE_OUTPUT = os.path.join(SCRIPT_DIR, "yield_curve_data.json")
 FACTOR_OUTPUT = os.path.join(SCRIPT_DIR, "factor_data.json")
 FACTOR_MERGED_DATA = os.path.join(SCRIPT_DIR, "bond_trading_data_merged.json")
@@ -101,9 +102,9 @@ DATA_FILES_FOR_VERSION = [
 VERSION_OUTPUT = os.path.join(SCRIPT_DIR, "data_version.json")
 
 # 用户预处理脚本：从原始日报生成 bond_data.xlsx
-USER_PREPROCESS_SCRIPT = r"C:\Users\lihaoran\Documents\工作\现券交易\2026年交易\现券数据处理_2026.py"
-USER_PREPROCESS_CWD = r"C:\Users\lihaoran\Documents\工作\现券交易\2026年交易"
-PYTHON_EXE = r"C:\Users\lihaoran\AppData\Local\Programs\Python\Python313\python.exe"
+USER_PREPROCESS_SCRIPT = _fp.USER_PREPROCESS_SCRIPT
+USER_PREPROCESS_CWD = _fp.USER_PREPROCESS_CWD
+PYTHON_EXE = _fp.PYTHON_EXE
 
 # ── 源文件写入稳定性等待（2026-08-31 新增）──
 # 自动化 9:15 触发，而用户下载日报 / 从 Wind 导出 FICC 两个 Excel 的时间在 9:00~9:25 之间
@@ -1653,11 +1654,14 @@ def main():
 
     # push 到 GitHub（唯一远程；gitee/gitcode 已于 2026-08-06 废弃，不再同步）
     if ok1 or ok2 or ok3 or ok5 or ok7 or ok8 or ok9 or ok10 or ok11 or ok12:
-        try:
-            log.info("推送数据到远程仓库...")
-            git_push_data()
-        except Exception as e:
-            log.warning(f"Git push 失败（不影响本地数据）: {e}")
+        if os.environ.get("FICC_SKIP_PUSH") == "1":
+            log.info("FICC_SKIP_PUSH=1，跳过推送（数据已在本地生成）")
+        else:
+            try:
+                log.info("推送数据到远程仓库...")
+                git_push_data()
+            except Exception as e:
+                log.warning(f"Git push 失败（不影响本地数据）: {e}")
 
     return ok0 and ok1 and ok2 and ok3 and ok4 and ok5 and ok6
 

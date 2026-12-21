@@ -15,13 +15,14 @@
 import pandas as pd
 import json
 import os
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 import sys
 import logging
 from datetime import datetime
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-NEW_EXCEL = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data.xlsx"
-OLD_EXCEL = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data_备份截至2025年.xlsx"
+NEW_EXCEL = _fp.BOND_DATA_EXCEL
+OLD_EXCEL = _fp.OLD_BOND_DATA_EXCEL
 OUTPUT_PATH = os.path.join(SCRIPT_DIR, "bond_trading_data_merged.json")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",

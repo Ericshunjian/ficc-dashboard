@@ -28,6 +28,7 @@
 """
 import json
 import os
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 import re
 import sys
 import logging
@@ -36,7 +37,7 @@ from datetime import datetime
 import pandas as pd
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-REPO_BASE = r"C:\Users\lihaoran\Documents\工作\质押式回购"
+REPO_BASE = _fp.REPO_BASE
 REPO_DIR_OLD = REPO_BASE                                   # 2021-01-04 ~ 2025-04-02 旧格式
 REPO_DIR_2025 = os.path.join(REPO_BASE, "2025年")          # 2025-04-03 ~ 2025-12-31（待补）
 REPO_DIR_2026 = os.path.join(REPO_BASE, "2026年")          # 2026-01-05 ~ 新格式

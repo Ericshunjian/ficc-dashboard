@@ -8,9 +8,10 @@
 import pandas as pd
 import json
 import os
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 
-EXCEL_PATH = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data.xlsx"
-OLD_EXCEL_PATH = r"C:\Users\lihaoran\Documents\工作\现券交易\bond_data_备份截至2025年.xlsx"
+EXCEL_PATH = _fp.BOND_DATA_EXCEL
+OLD_EXCEL_PATH = _fp.OLD_BOND_DATA_EXCEL
 OUTPUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bond_trading_data.json")
 
 # ── 机构标签 ──

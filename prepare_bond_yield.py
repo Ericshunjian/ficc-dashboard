@@ -11,12 +11,13 @@ Excel 结构（单 sheet "现券"）:
 import pandas as pd
 import json
 import os
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 import sys
 import logging
 from datetime import datetime
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-EXCEL_PATH = r"D:\工作1\研究课题\收益率曲线\FICC原始数据（现券）.xlsx"
+EXCEL_PATH = _fp.FICC_EXCEL
 OUTPUT_PATH = os.path.join(SCRIPT_DIR, "bond_yield_data.json")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",

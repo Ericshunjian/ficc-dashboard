@@ -10,13 +10,14 @@ Sheet 结构：
 import pandas as pd
 import json
 import os
+import ficc_paths as _fp  # 路径配置统一入口（换机改 ficc_config.json）
 import sys
 import re
 import logging
 from datetime import datetime
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-EXCEL_PATH = r"D:\工作1\研究课题\收益率曲线\FICC原始数据（衍生品、收益率曲线）.xlsx"
+EXCEL_PATH = _fp.CURVE_EXCEL
 OUTPUT_PATH = os.path.join(SCRIPT_DIR, "yield_curve_data.json")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",

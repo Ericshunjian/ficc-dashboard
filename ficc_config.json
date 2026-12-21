@@ -1,0 +1,7 @@
+{
+  "_说明": "FICC 路径配置。换电脑时只需改这个文件（或设环境变量），无需改任何 .py。docs_work_dir 下应有「现券交易」「质押式回购」子目录；wind_curve_dir 下应有 Wind 导出的两个 FICC原始数据 Excel。year 省略则自动取当前年份。",
+  "docs_work_dir": "C:\\Users\\lihaoran\\Documents\\工作",
+  "wind_curve_dir": "D:\\工作1\\研究课题\\收益率曲线",
+  "python_exe": "C:\\Users\\lihaoran\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "year": null
+}
