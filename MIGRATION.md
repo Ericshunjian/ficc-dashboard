@@ -17,6 +17,7 @@
 | 原始数据·机构 | `现券交易\` 目录（含 `{year}年交易\` 日报、年初模板 `bond_data.xlsx`、`bond_data_备份截至2025年.xlsx`） | ✅ 预处理「读年初模板+全量重放当年日报」 |
 | 原始数据·回购 | `质押式回购\` 目录（根目录旧 .xls + `2025年\` + `{year}年\`） | ✅ 每次扫三目录重建，**缺历史会丢 2021~2025** |
 | 原始数据·Wind | 两个 `FICC原始数据*.xlsx`（全量滚动，每天重导即自含历史） | ✅ 现券收益率 + 收益率曲线 |
+| TL 日线 OHLC（可选） | `TL.CFE.xlsx`（Wind 导出的 TL 主连 OHLC），默认放桌面或填 `tl_ohlc_file` | 仅重建 TL 技术因子时需要；`tl_tech_factors.json` 已内嵌 OHLC 快照，不重导也能复现 |
 | 预处理脚本 | 已收进仓库 `scripts/preprocess_bond_data.py` | ✅ 随仓库走，不用单独拷 |
 | 运行环境 | Python 3.13 + pandas/numpy/openpyxl/xlrd/requests | ✅ |
 | 推送权限 | SSH key（`~/.ssh/id_ed25519`）+ git user.name/email | ✅ |
@@ -45,6 +46,7 @@ pip install pandas numpy openpyxl xlrd requests
    <某目录>\工作\质押式回购\{year}年\
    <Wind目录>\FICC原始数据（现券）.xlsx
    <Wind目录>\FICC原始数据（衍生品、收益率曲线）.xlsx
+   <桌面或任意目录>\TL.CFE.xlsx      （可选，重建 TL 技术因子时用）
    ```
 
 4. **改 `ficc_config.json`**，指向新机的实际位置：
@@ -53,11 +55,13 @@ pip install pandas numpy openpyxl xlrd requests
      "docs_work_dir": "D:\\data\\工作",
      "wind_curve_dir": "D:\\data\\收益率曲线",
      "python_exe": "C:\\Users\\你的用户名\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+     "tl_ohlc_file": null,
      "year": null
    }
    ```
    - `docs_work_dir` 下应有「现券交易」「质押式回购」两个子目录。
    - `year` 填 `null` 自动取当前年份（决定 `{year}年交易`、`{year}年` 子目录名）。
+   - `tl_ohlc_file` 填 `null` 时默认找当前用户桌面 `TL.CFE.xlsx`；也可填完整路径。
 
 5. **自检路径**（不跑更新，只核对每个文件是否存在）：
    ```bash
@@ -86,6 +90,7 @@ pip install pandas numpy openpyxl xlrd requests
 | `FICC_DOCS_WORK_DIR` | 覆盖 docs_work_dir |
 | `FICC_WIND_CURVE_DIR` | 覆盖 wind_curve_dir |
 | `FICC_PYTHON_EXE` | 覆盖 python_exe |
+| `FICC_TL_OHLC_FILE` | 覆盖 tl_ohlc_file（TL.CFE.xlsx 路径） |
 | `FICC_YEAR` | 覆盖年份 |
 | `FICC_BOND_DATA_EXCEL` 等 | 单独覆盖某条派生路径（测试/临时重定向用） |
 | `FICC_SKIP_PUSH=1` | 只生成数据、**不 push**（测试/新机首跑验证用） |

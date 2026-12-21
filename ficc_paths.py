@@ -33,6 +33,7 @@ _DEFAULTS = {
     "docs_work_dir": r"C:\Users\lihaoran\Documents\工作",
     "wind_curve_dir": r"D:\工作1\研究课题\收益率曲线",
     "python_exe": r"C:\Users\lihaoran\AppData\Local\Programs\Python\Python313\python.exe",
+    "tl_ohlc_file": None,  # None → 当前用户桌面 TL.CFE.xlsx（Wind 导出的 TL 主连 OHLC）
     "year": None,  # None → 自动取当前年份
 }
 
@@ -40,6 +41,7 @@ _ENV_ROOT = {
     "docs_work_dir": "FICC_DOCS_WORK_DIR",
     "wind_curve_dir": "FICC_WIND_CURVE_DIR",
     "python_exe": "FICC_PYTHON_EXE",
+    "tl_ohlc_file": "FICC_TL_OHLC_FILE",
     "year": "FICC_YEAR",
 }
 
@@ -101,6 +103,10 @@ FICC_EXCEL = _ov("FICC_EXCEL", os.path.join(WIND_CURVE_DIR, "FICC原始数据（
 CURVE_EXCEL = _ov("CURVE_EXCEL",
                   os.path.join(WIND_CURVE_DIR, "FICC原始数据（衍生品、收益率曲线）.xlsx"))
 
+# ── TL 主连 OHLC（Wind 导出，构造技术指标因子用；换机时放到桌面或改配置）──
+TL_OHLC_FILE = _CFG["tl_ohlc_file"] or os.path.join(
+    os.path.expanduser("~"), "Desktop", "TL.CFE.xlsx")
+
 
 def describe():
     """返回当前生效的全部路径（新机自检用）。"""
@@ -117,6 +123,7 @@ def describe():
         "REPO_BASE": REPO_BASE,
         "FICC_EXCEL": FICC_EXCEL,
         "CURVE_EXCEL": CURVE_EXCEL,
+        "TL_OHLC_FILE": TL_OHLC_FILE,
     }
 
 
@@ -125,7 +132,8 @@ def check_paths():
     items = describe()
     rows = []
     for name in ("BOND_DATA_EXCEL", "OLD_BOND_DATA_EXCEL", "USER_PREPROCESS_SCRIPT",
-                 "USER_PREPROCESS_CWD", "REPO_BASE", "FICC_EXCEL", "CURVE_EXCEL", "python_exe"):
+                 "USER_PREPROCESS_CWD", "REPO_BASE", "FICC_EXCEL", "CURVE_EXCEL",
+                 "TL_OHLC_FILE", "python_exe"):
         p = items[name]
         rows.append((name, p, os.path.exists(p)))
     return rows
