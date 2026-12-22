@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TL 日频纯做多 · 保险双因子策略刻度报告</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1a1a1a;--mut:#6b6b6b;--line:#e3e1dc;--red:#c0392b;--green:#1e7e34;--acc:#2b5a8c;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+.card h2{font-size:18px;margin:0 0 10px}
+.card h3{font-size:15px;margin:16px 0 6px;color:#333}
+.big{display:flex;gap:12px;flex-wrap:wrap}
+.kpi{flex:1 1 180px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .v{font-size:22px;font-weight:600}
+.kpi .l{color:var(--mut);font-size:12px}
+.red{color:var(--red)}.green{color:var(--green)}.mut{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:right}
+th{background:#faf9f7;font-weight:600;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;background:#eef2f7;color:var(--acc);margin-left:6px}
+.warn{background:#fdf6e3;border-left:3px solid #c99a2e;padding:10px 12px;border-radius:4px;margin:10px 0;font-size:14px}
+.good{background:#eef7ee;border-left:3px solid #4a8f4a;padding:10px 12px;border-radius:4px;margin:10px 0;font-size:14px}
+.bad{background:#fbeeee;border-left:3px solid #c0392b;padding:10px 12px;border-radius:4px;margin:10px 0;font-size:14px}
+code{background:#f1efe9;padding:0 4px;border-radius:3px;font-size:12.5px}
+details summary{cursor:pointer;font-weight:600}
+</style></head>
+<body><div class="wrap">
+<h1>TL 日频纯做多 · 保险双因子策略刻度报告</h1>
+<div class="sub">用户点名保留两条保险因子 · 规则型（非回归/非权重优化） · 生成 2026-12-22 09:41:11<br>
+样本 2023-10-23 ~ 2026-12-21（889 个 TL 交易日；分位预热后有效 2023-10-23 起） · LAG=1 · 零成本主口径</div>
+
+<div class="big">
+<div class="kpi"><div class="v red">+5.63 点</div><div class="l">全样本毛收益（AND≥0.8，状态型）</div></div>
+<div class="kpi"><div class="v">0.63</div><div class="l">全样本夏普（日频）</div></div>
+<div class="kpi"><div class="v">12.0%</div><div class="l">在场天数占比（92 天）</div></div>
+<div class="kpi"><div class="v">0.214</div><div class="l">循环移位零假设 p（5000 次）</div></div>
+<div class="kpi"><div class="v green">-0.61 点</div><div class="l">验证段（2025-07~2026-12）</div></div>
+</div>
+
+<div class="bad"><b>结论先行：这一版简单规则策略未通过证伪，不能上仓。</b>
+全样本毛收益 +5.63 点（Sharpe 0.63）<b>劣于</b>同期买入持有 TL（+22.15 点，Sharpe 0.97）；
+循环移位零假设 p=0.2144（>0.10）；验证段 -0.61 点（Sharpe -0.23）；
+收益集中在 2024 年（+5.42 点），2025 年转负。保险两条因子本身在验证段 IC 衰减（f1 0.106→-0.014）。</div>
+
+<div class="card"><h2>一、策略规则（事前锁定，不扫参优化）</h2>
+<table>
+<tr><th>项</th><th>设定</th></tr>
+<tr><td>因子</td><td>F1 <code>衍生·国债·保险公司·20-30年·截面动量排名N20</code>；F2 <code>衍生·国债·保险公司·20-30年·净买入天数占比N20</code>（用户点名保留，等权规则门槛）</td></tr>
+<tr><td>信号</td><td>各因子取滚动 250 日百分位（用分位不用绝对符号，避免打分整体偏移）；LAG=1：x[t-1] 决定 t 日持仓</td></tr>
+<tr><td>主口径</td><td>AND：p1≥0.8 且 p2≥0.8 → 持 1 手 TL（0/1 状态型，不叠加，信号消失即空仓）</td></tr>
+<tr><td>对照</td><td>OR、均值≥0.8、单因子 F1/F2 各一档（只作刻度对照，不做加权拟合）</td></tr>
+<tr><td>事件型对照</td><td>触发后持有 H 日（H=1/3/5/10），不重叠、单仓位</td></tr>
+<tr><td>成本</td><td>主口径 0（毛收益）；敏感性 0.01/0.02/0.03 点/笔（TL 1 tick=0.01 点=100 元/手）</td></tr>
+<tr><td>分割</td><td>设计段 2023-10-23 ~ 2025-06-30；验证段 2025-07-01 ~ 2026-12-21（只验不改）</td></tr>
+</table>
+<div class="warn"><b>一条必须说的结构事实：</b>两条保险因子滚动分位相关性 ρ=0.783。
+它们不是两个独立证据，AND/OR/均值只是同一信号的不同松紧——不存在“两条独立确认”的额外信息。</div>
+</div>
+
+<div class="card"><h2>二、主结果（状态型，单仓位）</h2>
+<table>
+<tr><th>变体</th><th>窗口</th><th>总收益(点)</th><th>夏普</th><th>最大回撤(点)</th><th>在场占比</th><th>在场天数</th></tr>
+<tr><td>AND0.8</td><td>全样本</td><td class='red'>+5.63</td><td>0.63</td><td>5.42</td><td>12.0%</td><td>92</td></tr><tr><td>AND0.8</td><td>设计段</td><td class='red'>+6.24</td><td>1.07</td><td>5.41</td><td>15.7%</td><td>64</td></tr><tr><td>AND0.8</td><td>验证段</td><td class='green'>-0.61</td><td>-0.23</td><td>2.55</td><td>7.8%</td><td>28</td></tr><tr><td>OR0.8</td><td>全样本</td><td class='red'>+9.24</td><td>0.75</td><td>5.41</td><td>25.9%</td><td>199</td></tr><tr><td>OR0.8</td><td>设计段</td><td class='red'>+8.57</td><td>1.12</td><td>5.41</td><td>29.4%</td><td>120</td></tr><tr><td>OR0.8</td><td>验证段</td><td class='red'>+0.67</td><td>0.15</td><td>2.55</td><td>22.0%</td><td>79</td></tr><tr><td>MEAN0.8</td><td>全样本</td><td class='red'>+6.87</td><td>0.75</td><td>5.41</td><td>14.1%</td><td>108</td></tr><tr><td>MEAN0.8</td><td>设计段</td><td class='red'>+7.06</td><td>1.18</td><td>5.41</td><td>17.6%</td><td>72</td></tr><tr><td>MEAN0.8</td><td>验证段</td><td class='green'>-0.19</td><td>-0.07</td><td>2.55</td><td>10.0%</td><td>36</td></tr><tr><td>F1_0.8</td><td>全样本</td><td class='red'>+7.18</td><td>0.63</td><td>5.89</td><td>20.4%</td><td>157</td></tr><tr><td>F1_0.8</td><td>设计段</td><td class='red'>+9.73</td><td>1.34</td><td>5.41</td><td>25.7%</td><td>105</td></tr><tr><td>F1_0.8</td><td>验证段</td><td class='green'>-2.55</td><td>-0.69</td><td>3.45</td><td>14.5%</td><td>52</td></tr><tr><td>F2_0.8</td><td>全样本</td><td class='red'>+7.69</td><td>0.76</td><td>5.41</td><td>17.4%</td><td>134</td></tr><tr><td>F2_0.8</td><td>设计段</td><td class='red'>+5.08</td><td>0.80</td><td>5.41</td><td>19.4%</td><td>79</td></tr><tr><td>F2_0.8</td><td>验证段</td><td class='red'>+2.61</td><td>0.73</td><td>2.55</td><td>15.3%</td><td>55</td></tr>
+<tr style="font-weight:600"><td>买入持有 TL</td><td>全样本</td><td class="red">+22.15</td><td>0.97</td><td>11.21</td><td>100%</td><td>768</td></tr>
+</table>
+</div>
+
+<div class="card"><h2>三、参数高原（AND ≥ th，状态型）</h2>
+<table>
+<tr><th>阈值</th><th>窗口</th><th>总收益(点)</th><th>夏普</th><th>最大回撤</th><th>在场占比</th><th>天数</th><th>在场胜率</th></tr>
+<tr><td>0.6</td><td>全样本</td><td class='red'>+11.03</td><td>0.97</td><td>5.41</td><td>22.4%</td><td>172</td><td>59.3%</td></tr><tr><td>0.6</td><td>设计段</td><td class='red'>+11.31</td><td>1.67</td><td>5.41</td><td>24.5%</td><td>100</td><td>65.0%</td></tr><tr><td>0.6</td><td>验证段</td><td class='green'>-0.28</td><td>-0.06</td><td>3.52</td><td>20.1%</td><td>72</td><td>51.4%</td></tr><tr><td>0.7</td><td>全样本</td><td class='red'>+7.89</td><td>0.80</td><td>5.41</td><td>16.1%</td><td>124</td><td>61.3%</td></tr><tr><td>0.7</td><td>设计段</td><td class='red'>+8.52</td><td>1.31</td><td>5.41</td><td>21.6%</td><td>88</td><td>65.9%</td></tr><tr><td>0.7</td><td>验证段</td><td class='green'>-0.63</td><td>-0.22</td><td>2.58</td><td>10.0%</td><td>36</td><td>50.0%</td></tr><tr><td>0.8</td><td>全样本</td><td class='red'>+5.63</td><td>0.63</td><td>5.42</td><td>12.0%</td><td>92</td><td>65.2%</td></tr><tr><td>0.8</td><td>设计段</td><td class='red'>+6.24</td><td>1.07</td><td>5.41</td><td>15.7%</td><td>64</td><td>70.3%</td></tr><tr><td>0.8</td><td>验证段</td><td class='green'>-0.61</td><td>-0.23</td><td>2.55</td><td>7.8%</td><td>28</td><td>53.6%</td></tr><tr><td>0.9</td><td>全样本</td><td class='green'>-1.17</td><td>-0.33</td><td>2.55</td><td>2.0%</td><td>15</td><td>46.7%</td></tr><tr><td>0.9</td><td>设计段</td><td class='mut'>+0.00</td><td>0.00</td><td>0.00</td><td>0.0%</td><td>0</td><td>0.0%</td></tr><tr><td>0.9</td><td>验证段</td><td class='green'>-1.17</td><td>-0.49</td><td>2.55</td><td>4.2%</td><td>15</td><td>46.7%</td></tr>
+</table>
+<div class="warn">阈值 0.6→0.8 都为正、0.9 转负；但<b>设计段为正的阈值在验证段全部转负</b>（0.6~0.9 无一例外）。
+这不是“参数高原”，是“设计段高原、验证段崩塌”。</div>
+</div>
+
+<div class="card"><h2>四、事件型对照（触发后持有 H 日，单仓位不重叠）</h2>
+<table><tr><th>阈值</th><th>H</th><th>笔数</th><th>总收益(点)</th><th>笔均(点)</th><th>胜率</th><th>最大回撤</th></tr>
+<tr><td>0.6</td><td>1</td><td>172</td><td class='red'>+11.03</td><td>+0.064</td><td>59.3%</td><td>5.41</td></tr><tr><td>0.6</td><td>3</td><td>61</td><td class='red'>+10.82</td><td>+0.177</td><td>70.5%</td><td>3.77</td></tr><tr><td>0.6</td><td>5</td><td>38</td><td class='red'>+12.33</td><td>+0.324</td><td>65.8%</td><td>4.52</td></tr><tr><td>0.6</td><td>10</td><td>22</td><td class='red'>+11.61</td><td>+0.528</td><td>68.2%</td><td>3.34</td></tr><tr><td>0.7</td><td>1</td><td>124</td><td class='red'>+7.89</td><td>+0.064</td><td>61.3%</td><td>5.41</td></tr><tr><td>0.7</td><td>3</td><td>47</td><td class='red'>+11.66</td><td>+0.248</td><td>72.3%</td><td>3.77</td></tr><tr><td>0.7</td><td>5</td><td>30</td><td class='red'>+11.73</td><td>+0.391</td><td>70.0%</td><td>4.52</td></tr><tr><td>0.7</td><td>10</td><td>18</td><td class='red'>+11.82</td><td>+0.657</td><td>72.2%</td><td>3.34</td></tr><tr><td>0.8</td><td>1</td><td>92</td><td class='red'>+5.63</td><td>+0.061</td><td>65.2%</td><td>5.42</td></tr><tr><td>0.8</td><td>3</td><td>34</td><td class='red'>+7.06</td><td>+0.208</td><td>73.5%</td><td>5.22</td></tr><tr><td>0.8</td><td>5</td><td>22</td><td class='red'>+6.24</td><td>+0.284</td><td>68.2%</td><td>3.24</td></tr><tr><td>0.8</td><td>10</td><td>14</td><td class='red'>+3.26</td><td>+0.233</td><td>64.3%</td><td>4.41</td></tr><tr><td>0.9</td><td>1</td><td>15</td><td class='green'>-1.17</td><td>-0.078</td><td>46.7%</td><td>2.55</td></tr><tr><td>0.9</td><td>3</td><td>6</td><td class='green'>-0.63</td><td>-0.105</td><td>50.0%</td><td>1.88</td></tr><tr><td>0.9</td><td>5</td><td>4</td><td class='green'>-0.59</td><td>-0.148</td><td>75.0%</td><td>2.08</td></tr><tr><td>0.9</td><td>10</td><td>3</td><td class='green'>-0.55</td><td>-0.183</td><td>66.7%</td><td>0.00</td></tr></table>
+</div>
+
+<div class="card"><h2>五、循环移位零假设（同流水线：保持成簇+单仓位）</h2>
+<table>
+<tr><td>真实收益</td><td>+5.63 点</td><td>置换均值</td><td>+2.61 点</td><td>置换标准差</td><td>3.89</td></tr>
+<tr><td>95 分位</td><td>+8.86</td><td>99 分位</td><td>+11.60</td><td>p(随机≥真实)</td><td><b>0.2144</b></td></tr>
+</table>
+<div class="bad">解读：纯多头有正漂移，随机平移同样暴露的信号平均也能拿到 +2.61 点。
+策略真实 +5.63 点仅略高于随机，p=0.2144（>0.10）→
+<b>不显著，不能排除择时来自运气</b>。</div>
+</div>
+
+<div class="card"><h2>六、因子本身：分年 IC 与样本外衰减（Spearman，LAG=1）</h2>
+<table><tr><th>区间</th><th>天数</th><th>F1 IC</th><th>F2 IC</th></tr>
+<tr><td>2023H2</td><td>124</td><td>0.1156</td><td>0.0926</td></tr><tr><td>2024</td><td>242</td><td>0.0491</td><td>0.0482</td></tr><tr><td>2025</td><td>243</td><td>0.0705</td><td>0.0737</td></tr><tr><td>2026</td><td>234</td><td>-0.0125</td><td>0.0555</td></tr><tr style='font-weight:600'><td>设计段(2023-10~2025-06)</td><td>409</td><td>0.1081</td><td>0.1137</td></tr><tr style='font-weight:600'><td>验证段(2025-07~2026-12)</td><td>360</td><td>-0.0138</td><td>0.0464</td></tr></table>
+<div class="warn">F1（截面动量排名）IC 从设计段 0.1081 衰减到验证段 -0.0138，2026 年接近 0；
+F2（净买入天数占比）从 0.1137 衰减到 0.0464（仍为正但腰斩）。
+“两条都保留”不等于“两条都还在有效”。</div>
+</div>
+
+<div class="card"><h2>七、年度分解（AND≥0.8）</h2>
+<table><tr><th>年份</th><th>策略收益(点)</th><th>夏普</th><th>在场占比</th><th>买入持有(点)</th></tr>
+<tr><td>2024</td><td class='red'>+5.42</td><td>1.24</td><td>22.8%</td><td>+18.31</td></tr><tr><td>2025</td><td class='green'>-1.23</td><td>-0.64</td><td>5.0%</td><td>-7.97</td></tr><tr><td>2026</td><td class='red'>+0.71</td><td>0.70</td><td>6.4%</td><td>+7.69</td></tr></table>
+<div class="note">2024 年赚 +5.42 点（在场 23%），
+2025 年亏 -1.23 点 → 收益高度集中在单一年份，不是稳定溢价。</div>
+</div>
+
+<div class="card"><h2>八、成本敏感性（AND≥0.8，事件型，单笔 round-trip 成本）</h2>
+<table><tr><th>持有期</th><th>0 成本</th><th>0.01点</th><th>0.02点</th><th>0.03点</th></tr>
+<tr><td>H=1</td><td class='red'>+5.63</td><td class='red'>+4.71</td><td class='red'>+3.79</td><td class='red'>+2.87</td></tr><tr><td>H=3</td><td class='red'>+7.06</td><td class='red'>+6.72</td><td class='red'>+6.38</td><td class='red'>+6.04</td></tr><tr><td>H=5</td><td class='red'>+6.24</td><td class='red'>+6.02</td><td class='red'>+5.80</td><td class='red'>+5.58</td></tr><tr><td>H=10</td><td class='red'>+3.26</td><td class='red'>+3.12</td><td class='red'>+2.98</td><td class='red'>+2.84</td></tr></table>
+<div class="note">1 tick=0.01 点=100 元/手。总收益只有个位数点数，成本敏感度有限，但样本外收益本已为负。</div>
+</div>
+
+<div class="card"><h2>九、诚实刻度与失败条件（事前写）</h2>
+<ol>
+<li><b>判定：不通过。</b>验证段收益 -0.61 点（为负）；循环移位 p=0.2144（&gt;0.10）；三者同时触发。</li>
+<li>全样本正收益 5.63 点 / Sharpe 0.63，但同期买入持有 22.15 点 / Sharpe 0.97 —— <b>连简单多头都跑不赢</b>。</li>
+<li>样本天花板：TL 2023-04-21 上市仅 889 天，分位预热后有效 768 天，验证段 359 天（在场仅 28 天）。
+独立观测数远小于表面天数，任何结论都只能当“刻度”。</li>
+<li>两条因子相关性 0.783：把两条放一起并不能提供“独立双确认”。</li>
+<li><b>失败条件已写明</b>：OOS 为负 或 p&gt;0.10 或 IC 外推衰减 → 判不通过；三条全中。</li>
+</ol>
+</div>
+
+<div class="card"><h2>十、下一步思路（如果还想用这两条因子）</h2>
+<ol>
+<li><b>改角色：当作状态/过滤，不做方向主因子</b>。保险净买入是慢变量（配置盘），天然更像“环境变量”：
+只在保险持续净买入超长债（成簇状态）时，才允许其他快信号（利差、价差、技术状态）开多 TL。</li>
+<li><b>降频</b>：日频噪声占比高（在场日胜率 65% 但 Sharpe 仅 0.6）；周频/成簇事件（连续 N 日 ≥阈值）再测，
+把信号成簇显式建模，而不是每天 0/1 开关。</li>
+<li><b>条件化</b>：只在特定环境（如 30Y 收益率水平/波动率/期限利差分位）下用保险信号；
+但必须事前锁定条件（<b>不要扫参数找最优条件</b>），否则就是又一次全样本挑选。</li>
+<li><b>与 3T-TL 结合</b>（需单独验证）：把“保险净买入高”当 3T-TL 信号的同向过滤或仓位上限调节；
+信号改仓位必须走同样的证伪流程（成簇+单仓位+循环移位）。</li>
+<li><b>不要做</b>：样本内切阈值（0.6/0.7/0.8 差异全来自 2024 年）、回归/ML 合成、把 OOS 亏归因于“市场变了”。</li>
+</ol>
+<div class="note">下一步工作量最大、也最诚实的一件事：<b>把规则设计只用设计段固定下来，
+验证段只跑一次</b>；本次已按此执行——验证段结果就是上面这个数。</div>
+</div>
+
+<div class="card"><h2>附录：方法与数据</h2>
+<ul style="font-size:13px;color:#444">
+<li>数据：<code>factor_library.json</code>（875 因子）+ TL 主连日收盘（889 交易日，2023-04-21 ~ 2026-12-21）；因子从 <code>prepare_tl_factor_screen.load_all()</code> 取。</li>
+<li>分位：滚动 250 日百分位，最少 120 观测；LAG=1；收益为 price 差（点，1 点 = 1 万元/手）。</li>
+<li>状态型：pos[t]=signal[t]（由 x[t-1] 决定），收益 price[t]→price[t+1]；单仓位 0/1，不叠加。</li>
+<li>事件型：触发日收盘买入，H 日后收盘卖出，持仓期间不重叠（i+=H）。</li>
+<li>循环移位：对信号布尔序列在有效区间上循环平移 5000 次，保持成簇与单仓位结构，统计总收益。</li>
+<li>全部明细见 <code>tl_insurance_strategy.json</code>；可在同目录 <code>python prepare_tl_insurance_strategy.py</code> 复现。</li>
+</ul>
+</div>
+</div></body></html>
