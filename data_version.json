@@ -1,1 +1,105 @@
-{"generated":"2026-12-23 09:28:32","files":{"bond_trading_data.json":{"last_updated":"2026-12-23 09:28:12","size":7043284},"bond_yield_data.json":{"last_updated":"2026-12-23 09:28:16","size":208455},"yield_curve_data.json":{"last_updated":"2026-12-23 09:28:18","size":1371191},"factor_data.json":{"last_updated":"2026-12-23 09:28:26","size":606172},"curve_deviation.json":{"last_updated":"2026-12-23 09:25:50","size":445946},"hs300_volatility_data.json":{"last_updated":"2026-12-23 09:28:28","size":120778},"repo_trading_data.json":{"last_updated":"2026-12-23 09:25:52","size":1190111},"stock_bond_data.json":{"last_updated":"2026-12-23 09:25:56","size":382040},"factor_library.json":{"last_updated":"2026-12-23 09:29:10","size":6482104},"factor_checkup.json":{"last_updated":"2026-12-23 09:24:26","size":9721},"strategy_model.json":{"last_updated":"2026-12-23 09:24:27","size":973613},"strategy_model_v2.json":{"last_updated":"2026-12-23 09:24:27","size":3166152},"direction_screen.json":{"last_updated":"2026-12-23 09:24:26","size":1107760},"direction_screen_inputs.json":{"last_updated":"2026-12-23 09:24:26","size":368788},"curve_timing_walkforward.json":{"last_updated":"2026-12-23 09:24:25","size":364953},"curve_timing_percentile.json":{"last_updated":"2026-12-23 09:24:25","size":697848},"curve_timing_capacity.json":{"last_updated":"2026-12-23 09:24:25","size":1090115},"curve_timing_nonlinear.json":{"last_updated":"2026-12-23 09:24:25","size":1756240},"curve_timing_nonlinear_models.json":{"last_updated":"2026-12-23 09:24:25","size":136512},"curve_timing_capacity_factor_sets.json":{"last_updated":"2026-12-23 09:24:25","size":51805},"curve_timing_factor_set.json":{"last_updated":"2026-12-23 09:24:25","size":24577},"omo_policy_7d.json":{"last_updated":"2026-12-23 09:25:20","size":7673},"ridge_daily_models.json":{"last_updated":"2026-12-23 09:24:27","size":23951},"ridge_daily_signals.json":{"last_updated":"2026-12-23 09:24:27","size":3989954},"curve_signal_daily.json":{"last_updated":"2026-12-23T09:29:06+08:00","size":2058680}}}
+{
+  "generated": "2026-12-24 09:28:11",
+  "files": {
+    "bond_trading_data.json": {
+      "last_updated": "2026-12-24 09:25:29",
+      "size": 7048970
+    },
+    "bond_yield_data.json": {
+      "last_updated": "2026-12-24 09:27:58",
+      "size": 209488
+    },
+    "yield_curve_data.json": {
+      "last_updated": "2026-12-24 09:28:00",
+      "size": 1372211
+    },
+    "factor_data.json": {
+      "last_updated": "2026-12-24 09:26:28",
+      "size": 606632
+    },
+    "curve_deviation.json": {
+      "last_updated": "2026-12-24 09:25:36",
+      "size": 448101
+    },
+    "hs300_volatility_data.json": {
+      "last_updated": "2026-12-24 09:28:07",
+      "size": 120823
+    },
+    "repo_trading_data.json": {
+      "last_updated": "2026-12-24 09:25:38",
+      "size": 1190809
+    },
+    "stock_bond_data.json": {
+      "last_updated": "2026-12-24 09:25:42",
+      "size": 382138
+    },
+    "factor_library.json": {
+      "last_updated": "2026-12-24 09:29:08",
+      "size": 6487065
+    },
+    "factor_checkup.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 9721
+    },
+    "strategy_model.json": {
+      "last_updated": "2026-12-24 09:24:09",
+      "size": 973613
+    },
+    "strategy_model_v2.json": {
+      "last_updated": "2026-12-24 09:24:09",
+      "size": 3166152
+    },
+    "direction_screen.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 1107760
+    },
+    "direction_screen_inputs.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 368788
+    },
+    "curve_timing_walkforward.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 364953
+    },
+    "curve_timing_percentile.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 697848
+    },
+    "curve_timing_capacity.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 1090115
+    },
+    "curve_timing_nonlinear.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 1756240
+    },
+    "curve_timing_nonlinear_models.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 136512
+    },
+    "curve_timing_capacity_factor_sets.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 51805
+    },
+    "curve_timing_factor_set.json": {
+      "last_updated": "2026-12-24 09:24:08",
+      "size": 24577
+    },
+    "omo_policy_7d.json": {
+      "last_updated": "2026-12-24 09:28:42",
+      "size": 7637
+    },
+    "ridge_daily_models.json": {
+      "last_updated": "2026-12-24 09:24:09",
+      "size": 23951
+    },
+    "ridge_daily_signals.json": {
+      "last_updated": "2026-12-24 09:24:09",
+      "size": 3989954
+    },
+    "curve_signal_daily.json": {
+      "last_updated": "2026-12-24T09:29:02+08:00",
+      "size": 2063756
+    }
+  }
+}
