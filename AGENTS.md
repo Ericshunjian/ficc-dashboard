@@ -38,3 +38,13 @@
 - 机构行为因子保留实际可得时间（包括 T+1 发布）、滞后和执行；价差策略区分点数、合约乘数、名义及 DV01，妥善处理换月。对 3T−TL 等策略分别记录信号、目标仓位、模拟成交、交易成本，并避免将后验方向概率解释为已校准胜率。
 - 参数研究应保留样本外、滚动验证及多重检验等现有规则，不能因一次回测更优直接替换日常生产模型；新版本明确基准和采用理由。
 - 本仓库的 main 是共用交接记录的权威位置；任何自动发布都应保留这两个文件。
+
+## FICC 每日数据更新一键管线（本机沙箱环境必读）
+- 本机（办公室电脑）当前会话沙箱规则：**子进程不能改写、删除、rename `C:\Users\lihaoran\WorkBuddy\2026-06-22-11-07-40` 与 `Documents\工作` 下的已存在文件**（报 Permission denied / Invalid argument / unlink failed；只允许新建文件），**但 `C:\Users\lihaoran\AppData\Local\Temp` 下完全自由读写删改**。
+- 因此在本机收到用户「更新FICC」指令时，**不要**直接在原项目目录跑 `git reset --hard` 或 `daily_update.py`（会卡在 unlink / 权限拒绝）。**直接运行一键管线脚本**（一条命令完成全部 SOP 并推送到线上）：
+  ```
+  C:\Users\lihaoran\AppData\Local\Programs\Python\Python313\python.exe C:\Users\lihaoran\AppData\Local\Temp\ficc_pipeline\update_ficc.py
+  ```
+- 若 Temp 下脚本不存在，先从本地原目录 `scripts/update_ficc_pipeline.py`（或 GitHub 仓库 `scripts/update_ficc_pipeline.py`）复制到 `C:\Users\lihaoran\AppData\Local\Temp\ficc_pipeline\update_ficc.py` 再运行；脚本内部全部使用绝对路径（持久工作仓库在 `Temp\ficc_pipeline\repo`），从哪运行效果相同。
+- 管线内置：自愈建仓/ff-only 对齐远程（含并发检测）→ 增量预处理与数据更新（自动处理 merged 基线）→ 机构/回购零和勾稽硬闸门 → 央行官网公告自动抓取与 OMO 核验维护（隔夜下调自动同步7天锚、上调中止转人工）→ 3T-TL 信号推进与 `unittest` 测试 → `data_version.json`（25项）一致性 → 语义幂等（仅时间戳变化不空推、无实质变化不空 commit）→ 按本规范更新 WORKLOG → push → GitHub Pages 线上生效轮询。
+- 脚本运行完会输出 `===RESULT_JSON_BEGIN=== ... ===RESULT_JSON_END===`，直接向用户汇报其中的数据末日、勾稽、OMO、贝叶斯/Ridge 信号、`pushed` 与 `online_verified` 即可。若报隔夜上调或勾稽失败/信号 healthy=false（如曲线源未导出），按提示转告用户处理，不要强行绕过。
