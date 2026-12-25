@@ -22,6 +22,7 @@ import re
 import subprocess
 import logging
 import glob
+import warnings as _warnings
 import time
 from datetime import datetime, date
 from pathlib import Path
@@ -136,6 +137,13 @@ INSTITUTIONS_SUMMARY = [
     "大型银行", "中小型银行", "证券公司", "保险公司",
     "基金公司及产品", "理财子公司及理财类产品", "货币市场基金", "其他",
 ]
+# bond_data.xlsx sheet 11 列顺序由 scripts/preprocess_bond_data.py 的 INVESTOR 决定
+# （理财在货基之前）。此前 build_detail 误用 INSTITUTIONS（货基在理财前）读列，
+# 导致 2026 年起 detail 中货币市场基金与理财子公司及理财类产品被对调。
+BOND_DATA_DETAIL_INSTITUTIONS = [
+    "大型银行", "中小型银行", "证券公司", "保险公司",
+    "基金公司及产品", "理财子公司及理财类产品", "货币市场基金", "其他",
+]
 MATURITIES = ["≤1年", "1-3年", "3-5年", "5-7年", "7-10年",
               "10-15年", "15-20年", "20-30年", ">30年"]
 BOND_TYPES_DETAIL = ["国债", "政金债", "地方债", "同业存单", "信用债"]
@@ -228,7 +236,7 @@ def build_detail():
             row = df.iloc[row_idx]
             date_str = format_date(date_val)
             bond_type = BOND_TYPES_DETAIL[bond_offset]
-            for inst_idx, inst_name in enumerate(INSTITUTIONS):
+            for inst_idx, inst_name in enumerate(BOND_DATA_DETAIL_INSTITUTIONS):
                 col_start = inst_idx * 10 + 1
                 for mat_idx, mat_name in enumerate(MATURITIES):
                     val = row.iloc[col_start + mat_idx]
@@ -247,6 +255,242 @@ def build_detail():
                     })
     return pd.DataFrame(records)
 
+
+
+FLOW_BOND_TYPES = ["国债", "政金债", "地方债", "同业存单", "信用债"]
+FLOW_MATURITIES = ["≤1年", "1-3年", "3-5年", "5-7年", "7-10年",
+                   "10-15年", "15-20年", "20-30年", ">30年", "合计"]
+FLOW_OLD_INST_MAP = {
+    "大型商业银行/政策性银行": "大型银行", "股份制商业银行": "大型银行",
+    "城市商业银行": "中小型银行", "外资银行": "中小型银行", "农村金融机构": "中小型银行",
+    "证券公司": "证券公司", "保险公司": "保险公司", "基金公司及产品": "基金公司及产品",
+    "理财子公司及理财类产品": "理财子公司及理财类产品", "货币市场基金": "货币市场基金",
+    "其他": "其他", "其他产品类": "其他", "境外机构": "其他",
+}
+
+
+def _flow_inst_norm(value):
+    if not isinstance(value, str):
+        return None
+    s = value.strip().split("\n")[0]
+    s = re.split(r"[（(]", s)[0].strip()
+    if s in FLOW_OLD_INST_MAP:
+        return FLOW_OLD_INST_MAP[s]
+    return s if s in INSTITUTIONS else None
+
+
+def _flow_ten_norm(value):
+    if not isinstance(value, str):
+        return None
+    t = value.strip().replace(" ", "")
+    if t.startswith("合计"):
+        return "合计"
+    if t.startswith(("1年及1年以下", "≦1Y", "≤1Y", "<=1Y")):
+        return "≤1年"
+    if t.startswith(("30年以上", ">30Y")):
+        return ">30年"
+    for s in FLOW_MATURITIES[1:9]:
+        if t.startswith(s):
+            return s
+    m = re.match(r"^(\d+(?:-\d+)?)Y", t, re.I)
+    if m and m.group(1) + "年" in FLOW_MATURITIES:
+        return m.group(1) + "年"
+    return None
+
+
+def _flow_sheet_name(sheet_names, keyword):
+    for s in sheet_names:
+        if "机构" in s and keyword in s and "统计" in s:
+            return s
+    for s in sheet_names:
+        if "机构" in s and keyword in s:
+            return s
+    raise ValueError(f"找不到机构{keyword}工作表: {sheet_names}")
+
+
+def parse_flow_report(path, bond_types_order=None):
+    """解析一份机构日报的买入、卖出两张表。
+
+    返回 (buy_list, sell_list)：长度均为 len(FLOW_BOND_TYPES)*len(INSTITUTIONS)*len(FLOW_MATURITIES)，
+    索引 = (bi * 8 + ii) * 10 + mi（ii 为 INSTITUTIONS 下标）。
+    买入为正成交额；卖出存为负值（源表为正数成交额，此处取负）。单位：亿元。
+    """
+    xl = pd.ExcelFile(path)
+    try:
+        b_name = _flow_sheet_name(xl.sheet_names, "机构买入")
+        s_name = _flow_sheet_name(xl.sheet_names, "机构卖出")
+        raws = [pd.read_excel(xl, sheet_name=n, header=None) for n in (b_name, s_name)]
+    finally:
+        xl.close()
+
+    if bond_types_order is None:
+        bond_types_order = FLOW_BOND_TYPES
+    n_b = len(bond_types_order)
+    n_i = len(INSTITUTIONS)
+    n_m = len(FLOW_MATURITIES)
+    inst_pos = {k: i for i, k in enumerate(INSTITUTIONS)}
+    mat_pos = {k: i for i, k in enumerate(FLOW_MATURITIES)}
+    results = []
+    for raw in raws:
+        if raw.shape[1] < 14:
+            raise ValueError(f"{os.path.basename(path)} 表列数不足: {raw.shape}")
+        header = None
+        for i in range(min(20, len(raw))):
+            if str(raw.iat[i, 1]).strip() == "期限":
+                header = i
+                break
+        if header is None:
+            raise ValueError(f"{os.path.basename(path)} 找不到『期限』表头行")
+        with _warnings.catch_warnings():
+            _warnings.simplefilter("ignore", FutureWarning)
+            amounts = raw.iloc[header + 1:, 2:14].replace(
+                {"-": 0, "--": 0, "—": 0, "": 0}).apply(pd.to_numeric, errors="coerce").fillna(0.0).values
+        arr = [0.0] * (n_b * n_i * n_m)
+        cur_inst = None
+        n_rows = 0
+        for k in range(len(amounts)):
+            row_i = header + 1 + k
+            ni = _flow_inst_norm(raw.iat[row_i, 0])
+            if ni is not None:
+                cur_inst = ni
+            mt = _flow_ten_norm(raw.iat[row_i, 1])
+            if cur_inst is None or mt is None:
+                continue
+            n_rows += 1
+            v = amounts[k]
+            bv = (v[0] + v[1], v[2] + v[3], v[7], v[8], v[10] + v[4] + v[5])
+            ii = inst_pos[cur_inst]
+            mi = mat_pos[mt]
+            base = ii * n_m + mi
+            for bi, bname in enumerate(bond_types_order):
+                bval = {"国债": bv[0], "政金债": bv[1], "地方债": bv[2], "同业存单": bv[3], "信用债": bv[4]}[bname]
+                arr[bi * n_i * n_m + base] += float(bval)
+        if n_rows < 70:
+            raise ValueError(f"{os.path.basename(path)} 有效行数异常: {n_rows}")
+        results.append(arr)
+
+    buy_arr, raw_sell_arr = results
+    buy_arr = [round(v, 2) for v in buy_arr]
+    # 源表卖出为正数成交额，统一存为负数（保留两位小数）
+    sell_arr = [round(-v, 2) for v in raw_sell_arr]
+    return buy_arr, sell_arr
+
+
+def _extract_report_date(filename):
+    m = re.match(r"^现券市场交易情况总结日报_(\d{8})\.(?:xlsx|xls)$", filename, re.I)
+    if m:
+        return m.group(1)
+    m = re.match(r"^现券成交分机构统计(\d{8})\s*-\s*(\d{8})\.xlsx$", filename, re.I)
+    if m:
+        return m.group(1)
+    return None
+
+
+def find_flow_report_files():
+    """建立 YYYYMMDD -> 原始日报路径 的索引（不读文件内容，只扫目录名）。
+
+    搜索位置：环境变量覆盖目录、bond_work/预处理目录、Documents\\工作\\现券交易 根目录与各年度子目录。
+    同日同时存在新旧文件时优先「现券成交分机构统计」。
+    """
+    roots = []
+    if os.environ.get("FICC_FLOW_SOURCE_DIR"):
+        roots.append(os.environ["FICC_FLOW_SOURCE_DIR"])
+    for r in (os.environ.get("FICC_USER_PREPROCESS_CWD"), _fp.USER_PREPROCESS_CWD, _fp.BOND_TRADING_DIR):
+        if r and r not in roots:
+            roots.append(r)
+    dirs = []
+    for r in roots:
+        if os.path.isdir(r):
+            dirs.append(r)
+            for sub in os.listdir(r):
+                full = os.path.join(r, sub)
+                if os.path.isdir(full) and re.match(r"^20\d{2}年交易$", sub) and full not in dirs:
+                    dirs.append(full)
+
+    found = {}
+    for d in dirs:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for name in names:
+            if name.startswith("~$"):
+                continue
+            ds = _extract_report_date(name)
+            if not ds:
+                continue
+            prev = found.get(ds)
+            # 优先新版「现券成交分机构统计」，其次旧版日报
+            if prev is None or ("现券成交分机构统计" in name and "现券成交分机构统计" not in os.path.basename(prev)):
+                found[ds] = os.path.join(d, name)
+    return found
+
+
+def build_cash_flows(existing_flows, dates_list, bond_types_list, institutions_list, maturities_list):
+    """增量维护买入/卖出紧凑数组（卖出为负），避免每天重读 1300+ 份历史日报。
+
+    存储为 dense_v1：长度 = D * B * I * M，索引 = ((di*B + bi)*I + ii)*M + mi。
+    dates 为 flows 自带日期序列（只含成功解析原始买卖表的交易日）。
+    """
+    n_d = len(dates_list)
+    n_b, n_i, n_m = len(bond_types_list), len(institutions_list), len(maturities_list)
+    if (set(bond_types_list) != set(FLOW_BOND_TYPES) or institutions_list != INSTITUTIONS
+            or maturities_list != FLOW_MATURITIES):
+        raise RuntimeError(f"flows 维度顺序与解析器不一致: {bond_types_list}, {institutions_list}, {maturities_list}")
+
+    stride_d = n_b * n_i * n_m
+    cache = {}
+    valid_old = (
+        isinstance(existing_flows, dict)
+        and existing_flows.get("institutions") == institutions_list
+        and existing_flows.get("bond_types") == bond_types_list
+        and existing_flows.get("maturities") == maturities_list
+        and isinstance(existing_flows.get("dates"), list)
+        and len(existing_flows.get("buy", [])) == len(existing_flows["dates"]) * stride_d
+        and len(existing_flows.get("sell", [])) == len(existing_flows["dates"]) * stride_d
+    )
+    if valid_old:
+        for di, ds in enumerate(existing_flows["dates"]):
+            cache[ds] = (
+                existing_flows["buy"][di * stride_d:(di + 1) * stride_d],
+                existing_flows["sell"][di * stride_d:(di + 1) * stride_d],
+            )
+
+    want_dates = sorted(dates_list)
+    missing_dates = [d for d in want_dates if d not in cache]
+    if missing_dates:
+        files = find_flow_report_files()
+        absent = []
+        for ds in missing_dates:
+            fp = files.get(ds.replace("-", ""))
+            if not fp or not os.path.exists(fp):
+                absent.append(ds)
+                continue
+            b_arr, s_arr = parse_flow_report(fp, bond_types_list)
+            cache[ds] = (b_arr, s_arr)
+        log.info(f"  买入/卖出流量: 复用缓存 {len(want_dates) - len(missing_dates)} 天，"
+                 f"本次新解析 {len(missing_dates) - len(absent)} 天")
+        if absent:
+            raise RuntimeError(f"以下交易日找不到原始买入/卖出日报（共 {len(absent)} 天）: {absent[:10]}")
+    else:
+        log.info(f"  买入/卖出流量: 全部 {n_d} 天命中缓存，0 份新解析")
+
+    flow_dates = [d for d in want_dates if d in cache]
+    out_b, out_s = [], []
+    for ds in flow_dates:
+        b_arr, s_arr = cache[ds]
+        out_b.extend(b_arr)
+        out_s.extend(s_arr)
+    return {
+        "format": "dense_v1",
+        "sign_convention": "买入为正，卖出为负（源表卖出为正成交额，此处取负）；单位亿元",
+        "dates": flow_dates,
+        "bond_types": list(bond_types_list),
+        "institutions": list(institutions_list),
+        "maturities": list(maturities_list),
+        "buy": out_b,
+        "sell": out_s,
+    }
 
 def build_summary():
     records = []
@@ -414,7 +658,7 @@ def update_bond_trading_data():
             "maturities": maturities_list,
             "total_records": len(df_detail),
             "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "note": "合并数据：旧文件(2021-2025)机构13→8映射按官方口径（大型银行含股份制银行，其他产品类/境外机构归入其他，不丢弃），新文件(2026-)原样保留",
+            "note": "合并数据：旧文件(2021-2025)机构13→8映射按官方口径（大型银行含股份制银行，其他产品类/境外机构归入其他，不丢弃），新文件(2026-)原样保留（2026年detail已修正货基/理财列映射）",
             "format": "compact_v1",  # 标记压缩格式版本
         },
         "idx": {
@@ -426,6 +670,19 @@ def update_bond_trading_data():
         "detail": compact_detail,
         "summary": compact_summary,
     }
+    existing_json = {}
+    if os.path.exists(BOND_DATA_OUTPUT):
+        try:
+            with open(BOND_DATA_OUTPUT, "r", encoding="utf-8") as _f:
+                existing_json = json.load(_f)
+        except Exception as _e:
+            log.warning(f"  读取旧 bond_trading_data.json 失败（将全量重建 flows）: {_e}")
+    output["flows"] = build_cash_flows(
+        existing_json.get("flows"), dates_list, bond_types_list, institutions_list, maturities_list)
+    output["meta"]["flow_note"] = (
+        "flows 含买入(buy，正值)与卖出(sell，负值)成交额（亿元），"
+        "机构维度与 idx.institutions 一致（已修正 2026 年 detail 货基/理财对调问题）"
+    )
     # 无新交易日数据时跳过重写，避免虚假 commit 与前端重新下载 6MB+
     jsonio.write_json_skip_unchanged(BOND_DATA_OUTPUT, output, log)
     return True

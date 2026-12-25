@@ -493,6 +493,15 @@
       </div>
     </div>
 
+    <div class="filter-group" id="cash-flow-mode-group">
+      <label class="filter-label" title="买入为正值，卖出为负值；每次打开页面默认净买入"><span class="dot"></span>买卖口径（现券）</label>
+      <div class="view-tags" id="cash-flow-mode-tags">
+        <div class="tag active" data-flow-mode="net" onclick="setCashFlowMode('net')">净买入</div>
+        <div class="tag" data-flow-mode="buy" onclick="setCashFlowMode('buy')">买入</div>
+        <div class="tag" data-flow-mode="sell" onclick="setCashFlowMode('sell')">卖出</div>
+      </div>
+    </div>
+
     <div class="filter-group">
       <label class="filter-label"><span class="dot"></span>机构类型</label>
       <div class="tag-grid" id="institution-tags"></div>
@@ -537,8 +546,8 @@
       <p class="desc" id="chart-desc">请选择机构和筛选条件后查看</p>
     </div>
     <div class="kpi-row">
-      <div class="kpi-card" id="kpi-total"><div class="kpi-value">--</div><div class="kpi-label">累计净买入（亿元）</div></div>
-      <div class="kpi-card" id="kpi-avg"><div class="kpi-value">--</div><div class="kpi-label">日均净买入（亿元）</div></div>
+      <div class="kpi-card" id="kpi-total"><div class="kpi-value">--</div><div class="kpi-label" id="kpi-total-label">累计净买入（亿元）</div></div>
+      <div class="kpi-card" id="kpi-avg"><div class="kpi-value">--</div><div class="kpi-label" id="kpi-avg-label">日均净买入（亿元）</div></div>
       <div class="kpi-card" id="kpi-days"><div class="kpi-value">--</div><div class="kpi-label">交易天数</div></div>
     </div>
   </div>
@@ -546,10 +555,10 @@
   <div class="chart-area" id="cash-chart-area">
     <!-- Top: Daily bar chart -->
     <div class="chart-top" id="chart-top-container">
-      <div class="chart-label">日度净买入（亿元）
+      <div class="chart-label"><span id="daily-label-text">日度净买入（亿元）</span>
         <span class="anomaly-legend">
-          <span class="lg"><span class="box" style="background:#ef4444cc"></span>买入异动(90日分位≥95%)</span>
-          <span class="lg"><span class="box" style="background:#22c55ecc"></span>卖出异动(≤5%)</span>
+          <span class="lg" id="anomaly-lg-high"><span class="box" style="background:#ef4444cc"></span><span id="anomaly-lg-high-text">买入异动(90日分位≥95%)</span></span>
+          <span class="lg" id="anomaly-lg-low"><span class="box" style="background:#22c55ecc"></span><span id="anomaly-lg-low-text">卖出异动(≤5%)</span></span>
         </span>
         <button class="dl-btn" style="margin-left:0" onclick="exportDaily()" title="导出当前筛选下的日度净买入数据">⬇ Excel</button>
       </div>
@@ -562,7 +571,7 @@
 
     <!-- Bottom: Cumulative line chart -->
     <div class="chart-bottom" id="chart-bottom-container">
-      <div class="chart-label">累计净买入（亿元）
+      <div class="chart-label"><span id="cumulative-label-text">累计净买入（亿元）</span>
         <button class="dl-btn" onclick="exportCumulative()" title="导出当前筛选下的累计净买入数据">⬇ Excel</button>
       </div>
       <div class="chart-wrap"><canvas id="chart-cumulative"></canvas></div>
@@ -574,7 +583,7 @@
 
     <!-- Seasonal: Yearly cumulative comparison -->
     <div class="chart-seasonal" id="chart-seasonal-container">
-      <div class="chart-label">季节性累计净买入（亿元，按年对比，22年起）
+      <div class="chart-label"><span id="seasonal-label-text">季节性累计净买入（亿元，按年对比，22年起）</span>
         <button class="dl-btn" onclick="exportSeasonal()" title="导出季节性累计数据">⬇ Excel</button>
       </div>
       <div class="chart-wrap"><canvas id="chart-seasonal"></canvas></div>
@@ -683,6 +692,88 @@ let selectedInstitutions = new Set();
 let selectedBondTypes = new Set();
 let selectedMaturities = new Set();
 let dataRendered = false;  // 首次渲染后才 true，防止后台更新时重置用户选择
+// 现券买卖口径：'net' 净买入 | 'buy' 买入（正值） | 'sell' 卖出（负值）
+// 每次打开页面固定默认 net（不写 localStorage）；切去回购再切回保留当前会话选择。
+let cashFlowMode = 'net';
+const CASH_FLOW_META = {
+  net:  { name: '净买入', kpiTotal: '累计净买入（亿元）', kpiAvg: '日均净买入（亿元）' },
+  buy:  { name: '买入',   kpiTotal: '累计买入（亿元）',   kpiAvg: '日均买入（亿元）' },
+  sell: { name: '卖出',   kpiTotal: '累计卖出（亿元）',   kpiAvg: '日均卖出（亿元）' },
+};
+let flowDetailCache = { buy: null, sell: null };  // 懒解压缓存，首次切到买/卖时才构建
+
+function currentFlowMeta() { return CASH_FLOW_META[cashFlowMode] || CASH_FLOW_META.net; }
+
+function anomalyLabels() {
+  if (cashFlowMode === 'buy') return { high: '买入放量', low: '买入缩量' };
+  if (cashFlowMode === 'sell') return { high: '卖出放量', low: '卖出缩量' };
+  return { high: '大幅买入', low: '大幅卖出' };
+}
+
+function refreshCashFlowModeTags() {
+  document.querySelectorAll('#cash-flow-mode-tags .tag').forEach(t => {
+    t.classList.toggle('active', t.dataset.flowMode === cashFlowMode);
+  });
+}
+
+function applyCashFlowLabels() {
+  const m = currentFlowMeta();
+  document.getElementById('daily-label-text').textContent = '日度' + m.name + '（亿元）';
+  document.getElementById('cumulative-label-text').textContent = '累计' + m.name + '（亿元）';
+  document.getElementById('seasonal-label-text').textContent = '季节性累计' + m.name + '（亿元，按年对比，22年起）';
+  if (currentView !== 'repo') {
+    document.getElementById('kpi-total-label').textContent = m.kpiTotal;
+    document.getElementById('kpi-avg-label').textContent = m.kpiAvg;
+  }
+  document.getElementById('anomaly-lg-high-text').textContent =
+    cashFlowMode === 'net' ? '买入异动(90日分位≥95%)' : m.name + '放量(90日分位≥95%)';
+  document.getElementById('anomaly-lg-low-text').textContent =
+    cashFlowMode === 'net' ? '卖出异动(≤5%)' : m.name + '缩量(≤5%)';
+  const note = document.getElementById('source-note');
+  if (note && currentView !== 'repo' && allData && allData.meta && allData.meta.date_range) {
+    note.textContent = '数据来源：现券市场交易日报（买入/卖出/净买入） | 数据区间：' +
+      allData.meta.date_range[0] + ' ~ ' + allData.meta.date_range[1] +
+      ' | 单位：亿元' + (cashFlowMode === 'sell' ? '（卖出以负值表示）' : '');
+  }
+}
+
+function setCashFlowMode(mode) {
+  if (!CASH_FLOW_META[mode]) return;
+  cashFlowMode = mode;
+  refreshCashFlowModeTags();
+  applyCashFlowLabels();
+  if (currentView === 'cash') updateChart();
+}
+
+// 按当前口径返回明细行数组（结构与 allData.detail 完全一致，保持相同筛选/加总规则）
+function getActiveCashDetail() {
+  if (cashFlowMode === 'net') return allData.detail || [];
+  if (flowDetailCache[cashFlowMode]) return flowDetailCache[cashFlowMode];
+  const f = allData.flows;
+  if (!f || !Array.isArray(f.dates) || !Array.isArray(f[cashFlowMode])) return [];
+  const vals = f[cashFlowMode];
+  const B = f.bond_types.length, I = f.institutions.length, M = f.maturities.length;
+  const strideB = I * M, strideD = B * strideB;
+  const rows = [];
+  for (let di = 0; di < f.dates.length; di++) {
+    const date = f.dates[di];
+    const baseD = di * strideD;
+    for (let bi = 0; bi < B; bi++) {
+      const bt = f.bond_types[bi];
+      for (let ii = 0; ii < I; ii++) {
+        const inst = f.institutions[ii];
+        for (let mi = 0; mi < M; mi++) {
+          const v = vals[baseD + bi * strideB + ii * M + mi];
+          // 与 build_detail / build_detail_old 保持一致：9 个期限档为 0 不写入，「合计」档保留
+          if (v === 0 && mi !== M - 1) continue;
+          rows.push({ date, bond_type: bt, institution: inst, maturity: f.maturities[mi], value: v });
+        }
+      }
+    }
+  }
+  flowDetailCache[cashFlowMode] = rows;
+  return rows;
+}
 
 // ============================================
 // IndexedDB 缓存工具（解决 5.8MB 数据反复下载问题）
@@ -774,6 +865,7 @@ function decompressData(raw) {
       meta: raw.meta,
       detail: raw.detail.map(mapRow),
       summary: raw.summary.map(mapRow),
+      flows: raw.flows || null,
     };
   }
   return raw;
@@ -797,6 +889,11 @@ function renderFromData() {
     if (gzIdx >= 0) selectedBondTypes.add('国债');
     dataRendered = true;
   }
+  flowDetailCache = { buy: null, sell: null };  // 数据更新后丢弃懒解压缓存
+  _anomalyCacheKey = '';
+  _anomalyCache = null;
+  refreshCashFlowModeTags();
+  applyCashFlowLabels();
   refreshAllTags();
   updateChart();
 }
@@ -916,7 +1013,7 @@ let _anomalyCacheKey = '';
 let _anomalyCache = null;
 function computeAnomalyFlags() {
   // 缓存：仅当 机构/券种/期限 变化才重算（拖时间轴不重算，因百分位基于全历史）
-  const key = [...selectedInstitutions].sort().join('|') + '::' +
+  const key = cashFlowMode + '::' + [...selectedInstitutions].sort().join('|') + '::' +
               [...selectedBondTypes].sort().join('|') + '::' +
               [...selectedMaturities].sort().join('|');
   if (_anomalyCache && key === _anomalyCacheKey) return _anomalyCache;
@@ -924,11 +1021,13 @@ function computeAnomalyFlags() {
   const instList = [...selectedInstitutions];
   const instHist = {};
   instList.forEach(i => { instHist[i] = {}; });
-  allData.detail.forEach(row => {
+  getActiveCashDetail().forEach(row => {
     if (!selectedInstitutions.has(row.institution)) return;
     if (selectedBondTypes.size > 0 && !selectedBondTypes.has(row.bond_type)) return;
     if (selectedMaturities.size > 0 && !selectedMaturities.has(row.maturity)) return;
-    instHist[row.institution][row.date] = (instHist[row.institution][row.date] || 0) + row.value;
+    // 卖出存负值：按卖出规模（-value）算分位，高分位对应「卖出放量」
+    const rv = cashFlowMode === 'sell' ? -row.value : row.value;
+    instHist[row.institution][row.date] = (instHist[row.institution][row.date] || 0) + rv;
   });
   const flags = {};
   instList.forEach(inst => {
@@ -1019,7 +1118,7 @@ function buildSeries() {
   const instDateValues = {};
   instList.forEach(inst => { instDateValues[inst] = {}; });
 
-  allData.detail.forEach(row => {
+  getActiveCashDetail().forEach(row => {
     if (!selectedInstitutions.has(row.institution)) return;
     if (selectedBondTypes.size > 0 && !selectedBondTypes.has(row.bond_type)) return;
     if (selectedMaturities.size > 0 && !selectedMaturities.has(row.maturity)) return;
@@ -1051,7 +1150,7 @@ function buildSeasonalSeries() {
   const DAY_TEMPLATE = 366; // 2024 闰年
   const yearBuckets = {};   // {year: {day -> value}}
 
-  allData.detail.forEach(row => {
+  getActiveCashDetail().forEach(row => {
     if (row.institution !== inst) return;
     if (row.bond_type !== bond) return;
     if (selectedMaturities.size > 0 && !selectedMaturities.has(row.maturity)) return;
@@ -1210,6 +1309,8 @@ function updateChart() {
 
   const kpiDays = dates.length;
   const kpiAvg = kpiTotal / kpiDays;
+  const fm = currentFlowMeta();
+  applyCashFlowLabels();
 
   // ── Update KPIs ──
   document.getElementById('kpi-total').querySelector('.kpi-value').textContent = kpiTotal.toFixed(2);
@@ -1228,7 +1329,7 @@ function updateChart() {
   const bondStr = bondList.join('、') || '全部';
   const matStr = matList.join('、') || '全部';
   document.getElementById('chart-title').textContent =
-    bondStr + ' · 各机构净买入走势';
+    bondStr + ' · 各机构' + fm.name + '走势';
   document.getElementById('chart-desc').textContent =
     '机构：' + instList.join('、') + ' | 期限：' + matStr + ' | ' + startDate + ' ~ ' + endDate;
 
@@ -1269,7 +1370,7 @@ function updateChart() {
             label: function(ctx) {
               let s = ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(2) + ' 亿';
               const f = (anomalyFlags[ctx.dataset.label] || {})[dates[ctx.dataIndex]];
-              if (f) s += ' ｜ ' + (f.type === 'high' ? '买入' : '卖出') + '异动·90日分位' + f.pct.toFixed(0) + '%';
+              if (f) s += ' ｜ ' + anomalyLabels()[f.type] + '·90日分位' + f.pct.toFixed(0) + '%';
               return s;
             },
           },
@@ -1509,7 +1610,7 @@ function renderOverlayChart(prefDates, prefNetByDate) {
     const endDate = document.getElementById('date-end').value;
     const dateSet = new Set();
     dayNet = {};
-    allData.detail.forEach(row => {
+    getActiveCashDetail().forEach(row => {
       if (!selectedInstitutions.has(row.institution)) return;
       if (row.bond_type !== bond) return;
       if (selectedMaturities.size > 0 && !selectedMaturities.has(row.maturity)) return;
@@ -1521,6 +1622,7 @@ function renderOverlayChart(prefDates, prefNetByDate) {
   }
   if (dates.length === 0) { hideWith('当前筛选无数据'); return; }
 
+  const metricName = currentFlowMeta().name;
   const netVals = dates.map(d => +(dayNet[d] || 0).toFixed(4));
   const yVals = dates.map(d => {
     const v = curveMap[d];
@@ -1528,13 +1630,13 @@ function renderOverlayChart(prefDates, prefNetByDate) {
   });
 
   // 缓存本次渲染数据（供 Excel 导出）
-  lastOverlayData = { bond, maturity, curveKey, dates, netVals, yVals };
+  lastOverlayData = { bond, maturity, curveKey, dates, netVals, yVals, metricName };
 
   noData.style.display = 'none';
   canvas.style.display = 'block';
   // 只改标题文字 span，避免 textContent 整体重写吞掉下载按钮
   document.getElementById('overlay-title').textContent =
-    '净买入(左轴·亿元) × ' + curveKey + '(右轴·%) ｜ ' + bond + ' · ' + maturity;
+    metricName + '(左轴·亿元) × ' + curveKey + '(右轴·%) ｜ ' + bond + ' · ' + maturity;
 
   if (chartOverlay) chartOverlay.destroy();
   chartOverlay = new Chart(canvas, {
@@ -1542,9 +1644,13 @@ function renderOverlayChart(prefDates, prefNetByDate) {
       labels: dates,
       datasets: [
         {
-          type: 'bar', label: '净买入(亿元)', data: netVals, yAxisID: 'y', order: 2,
-          backgroundColor: (ctx) => ((ctx.raw || 0) >= 0 ? 'rgba(238,102,102,0.6)' : 'rgba(59,162,114,0.6)'),
-          borderColor: (ctx) => ((ctx.raw || 0) >= 0 ? '#ee6666' : '#3ba272'),
+          type: 'bar', label: metricName + '(亿元)', data: netVals, yAxisID: 'y', order: 2,
+          backgroundColor: (ctx) => cashFlowMode === 'net'
+            ? ((ctx.raw || 0) >= 0 ? 'rgba(238,102,102,0.6)' : 'rgba(59,162,114,0.6)')
+            : (cashFlowMode === 'buy' ? 'rgba(84,112,198,0.6)' : 'rgba(245,158,11,0.7)'),
+          borderColor: (ctx) => cashFlowMode === 'net'
+            ? ((ctx.raw || 0) >= 0 ? '#ee6666' : '#3ba272')
+            : (cashFlowMode === 'buy' ? '#5470c6' : '#d97706'),
           borderWidth: 1, borderRadius: 2, barPercentage: 0.7, categoryPercentage: 0.9,
         },
         {
@@ -1574,7 +1680,7 @@ function renderOverlayChart(prefDates, prefNetByDate) {
       scales: {
         x: { ticks: { font: { size: 10 }, maxRotation: 0, maxTicksLimit: 14 }, grid: { display: false } },
         y: {
-          position: 'left', title: { display: true, text: '净买入(亿元)', font: { size: 10 } },
+          position: 'left', title: { display: true, text: metricName + '(亿元)', font: { size: 10 } },
           ticks: { font: { size: 10 } }, grid: { color: '#f0f0f0' },
         },
         y1: {
@@ -1621,7 +1727,7 @@ function showNoData(msg) {
   document.getElementById('no-data-overlay-text').textContent = '请先选择筛选条件';
   document.getElementById('chart-overlay').style.display = 'none';
   if (chartOverlay) { chartOverlay.destroy(); chartOverlay = null; }
-  document.getElementById('chart-title').textContent = '各类型机构债券净买入走势';
+  document.getElementById('chart-title').textContent = '各类型机构债券' + currentFlowMeta().name + '走势';
   document.getElementById('chart-desc').textContent = '请选择机构和筛选条件后查看';
   ['kpi-total', 'kpi-avg', 'kpi-days'].forEach(id => {
     document.getElementById(id).querySelector('.kpi-value').textContent = '--';
@@ -1629,6 +1735,9 @@ function showNoData(msg) {
 }
 
 function resetFilters() {
+  cashFlowMode = 'net';
+  refreshCashFlowModeTags();
+  applyCashFlowLabels();
   if (currentView === 'repo') {
     selectedInstitutions.clear();
     selectedInstitutions.add('大型银行');
@@ -1753,20 +1862,22 @@ function exportDaily() {
     })]);
   });
 
-  const anomalies = [['日期', '机构', '方向', '当日净买入(亿元)', '90日历史分位']];
+  const fm = currentFlowMeta();
+  const anomL = anomalyLabels();
+  const anomalies = [['日期', '机构', '方向', '当日' + fm.name + '(亿元)', '90日历史分位']];
   instList.forEach(inst => {
     const fl = flags[inst] || {};
     Object.keys(fl).sort().forEach(d => {
       if (d < startDate || d > endDate) return;
       const f = fl[d];
       const v = instDateValues[inst][d];
-      anomalies.push([d, inst, f.type === 'high' ? '大幅买入' : '大幅卖出',
+      anomalies.push([d, inst, anomL[f.type],
         v !== undefined ? +(v.toFixed(4)) : '', +(f.pct.toFixed(1))]);
     });
   });
 
-  exportWorkbook(dlSafeName('机构行为_日度净买入_' + dlFilterTag() + '_' + dlRangeTag() + '.xlsx'), [
-    { name: '日度净买入', rows: main },
+  exportWorkbook(dlSafeName('机构行为_日度' + fm.name + '_' + dlFilterTag() + '_' + dlRangeTag() + '.xlsx'), [
+    { name: '日度' + fm.name, rows: main },
     { name: '异动明细', rows: anomalies },
   ]);
 }
@@ -1791,8 +1902,9 @@ function exportCumulative() {
   const rows = [['日期', ...instList]];
   dates.forEach(d => rows.push([d, ...instList.map(i => cumVal[i][d])]));
 
-  exportWorkbook(dlSafeName('机构行为_累计净买入_' + dlFilterTag() + '_' + dlRangeTag() + '.xlsx'), [
-    { name: '累计净买入', rows },
+  const fm = currentFlowMeta();
+  exportWorkbook(dlSafeName('机构行为_累计' + fm.name + '_' + dlFilterTag() + '_' + dlRangeTag() + '.xlsx'), [
+    { name: '累计' + fm.name, rows },
   ]);
 }
 
@@ -1815,7 +1927,7 @@ function exportSeasonal() {
     )]);
   });
 
-  exportWorkbook(dlSafeName('机构行为_季节性_' + seasonal.inst + '_' + seasonal.bond + '_' + dlRangeTag() + '.xlsx'), [
+  exportWorkbook(dlSafeName('机构行为_季节性' + currentFlowMeta().name + '_' + seasonal.inst + '_' + seasonal.bond + '_' + dlRangeTag() + '.xlsx'), [
     { name: '季节性累计', rows },
   ]);
 }
@@ -1827,14 +1939,15 @@ function exportOverlay() {
     return;
   }
   const o = lastOverlayData;
-  const rows = [['日期', '净买入(亿元)', o.curveKey + '(%)']];
+  const mName = o.metricName || '净买入';
+  const rows = [['日期', mName + '(亿元)', o.curveKey + '(%)']];
   o.dates.forEach((d, i) => {
     const y = o.yVals[i];
     rows.push([d, o.netVals[i], (y === null || y === undefined) ? '' : y]);
   });
 
-  exportWorkbook(dlSafeName('机构行为_净买入×收益率_' + dlFilterTag() + '_' + o.bond + '_' + o.maturity + '_' + dlRangeTag() + '.xlsx'), [
-    { name: '净买入×收益率', rows },
+  exportWorkbook(dlSafeName('机构行为_' + mName + '×收益率_' + dlFilterTag() + '_' + o.bond + '_' + o.maturity + '_' + dlRangeTag() + '.xlsx'), [
+    { name: mName + '×收益率', rows },
   ]);
 }
 
@@ -1896,6 +2009,7 @@ function refreshViewTags() {
 
 function applyViewVisibility() {
   const isRepo = (currentView === 'repo');
+  document.getElementById('cash-flow-mode-group').style.display = isRepo ? 'none' : '';
   document.getElementById('bond-type-group').style.display = isRepo ? 'none' : '';
   document.getElementById('maturity-group').style.display = isRepo ? 'none' : '';
   document.getElementById('repo-bench-group').style.display = isRepo ? '' : 'none';
@@ -1905,7 +2019,7 @@ function applyViewVisibility() {
   document.querySelector('#kpi-total .kpi-label').textContent = isRepo ? '最新净融出（亿元）' : '累计净买入（亿元）';
   document.querySelector('#kpi-avg .kpi-label').textContent = isRepo ? '大行最新净融出（亿元）' : '日均净买入（亿元）';
   document.querySelector('#kpi-days .kpi-label').textContent = isRepo ? '非银最新净融入（亿元）' : '交易天数';
-  document.getElementById('chart-title').textContent = isRepo ? '各机构质押式回购净融出走势' : '各类型机构债券净买入走势';
+  document.getElementById('chart-title').textContent = isRepo ? '各机构质押式回购净融出走势' : '各类型机构债券' + currentFlowMeta().name + '走势';
   // 源-note 跟随视图
   const note = document.getElementById('source-note');
   if (isRepo && repoData && repoData.meta) {
@@ -1913,9 +2027,7 @@ function applyViewVisibility() {
       repoData.meta.date_range[0] + ' ~ ' + repoData.meta.date_range[1] +
       ' | 单位：亿元（利率%）';
   } else if (!isRepo && allData && allData.meta) {
-    note.textContent = '数据来源：bond_data.xlsx | 数据区间：' +
-      allData.meta.date_range[0] + ' ~ ' + allData.meta.date_range[1] +
-      ' | 净买入单位：亿元';
+    applyCashFlowLabels();
   }
 }
 
@@ -1938,7 +2050,7 @@ function switchView(v) {
     const r = repoData.meta.date_range;
     ds.value = (r[0] < '2026-01-01') ? '2026-01-01' : r[0];
     de.value = r[1];
-  } else if (v === 'cash' && allData && allData.meta) {
+  } else if (v === 'cash' && allData && allData.meta && allData.meta.date_range) {
     // 首次切回现券且无保存状态（如曾回购视图自举过日期）→ 用现券数据区间兜底
     const r = allData.meta.date_range;
     ds.value = (r[0] < '2026-01-01') ? '2026-01-01' : r[0];
