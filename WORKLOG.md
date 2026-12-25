@@ -2,6 +2,15 @@
 
 按照 AGENTS.md 维护：每次完成有实质进展的任务后新增一条，最新在前，保留历史。这里不记录个人账户、实际持仓或受限数据。
 
+### 2026-12-25 09:29（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）
+- 基线与分支：43387b9 / main
+- 本次目标与状态：已完成（数据推进至 2026-12-24，曲线信号推进至 2026-12-24，healthy=true）
+- 改动与产物：数据 JSON（含 curve_signal_daily.json、data_version.json、factor_data.json）与 omo_policy_7d.json、WORKLOG.md
+- 结论与核心指标：OMO verified_through 2026-12-24 -> 2026-12-25（第252号 隔夜180亿 利率1.25%，7天锚1.4%）；3T-TL 价差 260.7885，贝叶斯预测 0.0232 点、信号 1（up_prob 0.5167），ridge_original 0.4808、ridge_temporal -0.0165
+- 验证：零和勾稽通过；python -m unittest tests.test_curve_signal_daily -v（7/7 通过）；data_version.json 含 25 个文件；AGENTS.md 保留
+- 遗留问题与风险：信号为刻度非实盘指令；本机原项目目录受会话沙箱写限制未直接回写（本管线在 Temp 工作仓库执行并推送 GitHub）
+- 下一步：后续「更新FICC」继续运行本管线脚本
+
 ### 2026-12-24 13:41（UTC+8） | WorkBuddy / 上传10年国债期货T主连IRR历史Excel供远程读取
 - 基线与分支：main（ff-only 对齐远程）
 - 本次目标与状态：已完成（上传源文件并推送 GitHub）
