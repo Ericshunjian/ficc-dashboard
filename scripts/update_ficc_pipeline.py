@@ -5,6 +5,8 @@
     python C:\\Users\\lihaoran\\AppData\\Local\\Temp\\ficc_pipeline\\update_ficc.py
 可选：
     --no-push      只跑更新与全部自检，不 commit/push（本地验证）
+    --skip-wind    跳过前置 Wind MCP 刷源数据（离线排障用）
+    --add-bond     添加债券代码并回填当年中债估值，格式 代码:分类（可多次指定）
     --skip-online  跳过 GitHub Pages 生效轮询
 
 特性：
@@ -384,6 +386,83 @@ def sync_source_links():
         log(f"新增链接机构日报 {cnt_new} 份到 bond_work")
 
 
+WIND_WORK_DIR = PIPE_DIR / "wind_excel"
+
+
+def refresh_wind_sources(add_bonds=None):
+    """先用 Wind Alice MCP 接口刷新纯数值源数据，再把 FICC_* 环境变量指向工作副本。
+
+    全程不改动 D 盘带 Wind 公式的原件（桌面「同步FICC到D盘和桌面.bat」供用户手动回写）。
+    若 Wind 接口刷新失败，直接中止本轮更新，绝不静默回退到陈旧源文件。
+    """
+    script = PIPE_DIR / "wind_excel_updater.py"
+    if not script.exists():
+        backup = REPO / "scripts" / "wind_mcp" / "wind_excel_updater.py"
+        if backup.is_file():
+            shutil.copy2(str(backup), str(script))
+            log("已从仓库备份恢复 wind_excel_updater.py")
+        else:
+            raise RuntimeError("找不到 wind_excel_updater.py（本地与仓库备份均缺失）")
+    edb_cfg = PIPE_DIR / "wind_excel_edb_config.json"
+    if not edb_cfg.exists():
+        bak_cfg = REPO / "scripts" / "wind_mcp" / "wind_excel_edb_config.json"
+        if bak_cfg.is_file():
+            shutil.copy2(str(bak_cfg), str(edb_cfg))
+    WIND_WORK_DIR.mkdir(parents=True, exist_ok=True)
+    if not (WIND_WORK_DIR / "edb_config.json").exists() and edb_cfg.exists():
+        shutil.copy2(str(edb_cfg), str(WIND_WORK_DIR / "edb_config.json"))
+
+    summary_path = WIND_WORK_DIR / "last_update_summary.json"
+    prev_gen = ""
+    if summary_path.exists():
+        try:
+            prev_gen = json.loads(summary_path.read_text(encoding="utf-8")).get("generated_at", "")
+        except Exception:
+            prev_gen = ""
+
+    cmd = [PY, str(script)]
+    for spec in (add_bonds or []):
+        cmd += ["--add-bond", spec]
+    log("运行 Wind MCP 源数据刷新（个券估值 / 收益率曲线·IRS·期货 / TL日线 / TL 1分钟线）...")
+    r = run(cmd, cwd=PIPE_DIR, timeout=1200, check=False)
+    out_tail = "\n".join(((r.stdout or "") + "\n" + (r.stderr or "")).splitlines()[-20:])
+    log(f"wind_excel_updater rc={r.returncode} 尾部输出:\n{out_tail[-1600:]}")
+    if r.returncode != 0 or not summary_path.exists():
+        raise RuntimeError(f"Wind MCP 源数据刷新进程异常(rc={r.returncode})，中止更新")
+
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("generated_at") == prev_gen:
+        raise RuntimeError("last_update_summary.json 时间戳未变（未执行新写入），中止更新")
+    if not summary.get("ok"):
+        raise RuntimeError(f"Wind MCP 源数据刷新存在失败项: {summary.get('errors')}")
+
+    env_map = summary.get("env") or {}
+    ENV.update(env_map)
+    os.environ.update(env_map)
+    b, c, tld, tlm = (summary.get(k) or {} for k in ("bond", "curve", "tl_daily", "tl_1min"))
+    log(
+        f"Wind 源数据就绪 → work_dir: 现券 {b.get('bonds_with_data')}/{b.get('bond_count')} 只末 {b.get('last_data_date')}；"
+        f"DR001 末 {c.get('DR001_last')}，10Y国债末 {c.get('10Y国债_last')}，IRS-1Y 末 {c.get('IRS_1Y_last')}，"
+        f"T价末 {c.get('T_price_last')}；TL日线末 {tld.get('last_date')}；1分钟末 {tlm.get('last')}（累计{tlm.get('rows')}根）"
+    )
+    if summary.get("warnings"):
+        log(f"Wind 刷新警告 {len(summary['warnings'])} 条（首3条）: {summary['warnings'][:3]}")
+    return {
+        "generated_at": summary.get("generated_at"),
+        "work_dir": str(WIND_WORK_DIR),
+        "bond_last_date": b.get("last_data_date"),
+        "bond_count": b.get("bonds_with_data"),
+        "added_bonds": b.get("added_bonds"),
+        "dr001_last": c.get("DR001_last"),
+        "y10_last": c.get("10Y国债_last"),
+        "irs_1y_last": c.get("IRS_1Y_last"),
+        "tl_daily_last": tld.get("last_date"),
+        "tl_1min_last": tlm.get("last"),
+        "tl_1min_rows": tlm.get("rows"),
+        "warnings": summary.get("warnings", []),
+    }
+
+
 def run_daily_update():
     def _run_once():
         log("运行 daily_update.py ...")
@@ -504,21 +583,30 @@ def run_signal_and_tests():
     }
 
 
-def add_worklog(sig, omo_msg):
+def add_worklog(sig, omo_msg, wind_info=None):
     p = REPO / "WORKLOG.md"
     wl = p.read_text(encoding="utf-8") if p.exists() else "# AI 研究与开发交接记录\n"
     now = datetime.now()
     stamp = now.strftime("%Y-%m-%d %H:%M")
-    entry = (
-        f"### {stamp}（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）\n"
-        f"- 基线与分支：{git_out('rev-parse', '--short', 'github/main')} / main\n"
-        f"- 本次目标与状态：已完成（数据推进至 {sig['asof']}，曲线信号推进至 {sig['asof']}，healthy=true）\n"
-        f"- 改动与产物：数据 JSON（含 curve_signal_daily.json、data_version.json、factor_data.json）与 omo_policy_7d.json、WORKLOG.md\n"
-        f"- 结论与核心指标：{omo_msg}；3T-TL 价差 {sig['level']}，贝叶斯预测 {sig['bayes_pred']} 点、信号 {sig['bayes_signal']}（up_prob {sig['bayes_up_prob']}），ridge_original {sig['models_pred']['ridge_original']}、ridge_temporal {sig['models_pred']['ridge_temporal']}\n"
-        f"- 验证：零和勾稽通过；python -m unittest tests.test_curve_signal_daily -v（7/7 通过）；data_version.json 含 25 个文件；AGENTS.md 保留\n"
-        f"- 遗留问题与风险：信号为刻度非实盘指令；本机原项目目录受会话沙箱写限制未直接回写（本管线在 Temp 工作仓库执行并推送 GitHub）\n"
-        f"- 下一步：后续「更新FICC」继续运行本管线脚本\n\n"
-    )
+    wl_lines = [
+        f"### {stamp}（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）",
+        f"- 基线与分支：{git_out('rev-parse', '--short', 'github/main')} / main",
+        f"- 本次目标与状态：已完成（数据推进至 {sig['asof']}，曲线信号推进至 {sig['asof']}，healthy=true）",
+        "- 改动与产物：数据 JSON（含 curve_signal_daily.json、data_version.json、factor_data.json）与 omo_policy_7d.json、WORKLOG.md",
+        f"- 结论与核心指标：{omo_msg}；3T-TL 价差 {sig['level']}，贝叶斯预测 {sig['bayes_pred']} 点、信号 {sig['bayes_signal']}（up_prob {sig['bayes_up_prob']}），ridge_original {sig['models_pred']['ridge_original']}、ridge_temporal {sig['models_pred']['ridge_temporal']}",
+    ]
+    if wind_info:
+        wl_lines.append(
+            f"- Wind MCP 源数据：现券末 {wind_info['bond_last_date']}、10Y末 {wind_info['y10_last']}、"
+            f"DR001末 {wind_info['dr001_last']}、IRS-1Y末 {wind_info['irs_1y_last']}、"
+            f"TL日线末 {wind_info['tl_daily_last']}、1分钟末 {wind_info['tl_1min_last']}（累计{wind_info['tl_1min_rows']}根）"
+        )
+    wl_lines += [
+        "- 验证：零和勾稽通过；python -m unittest tests.test_curve_signal_daily -v（7/7 通过）；data_version.json 含 25 个文件；AGENTS.md 保留",
+        "- 遗留问题与风险：信号为刻度非实盘指令；本机原项目目录受会话沙箱写限制未直接回写（本管线在 Temp 工作仓库执行并推送 GitHub）",
+        "- 下一步：后续「更新FICC」继续运行本管线脚本",
+    ]
+    entry = "\n".join(wl_lines) + "\n\n"
     m = re.search(r"保留历史。这里不记录个人账户、实际持仓或受限数据。\r?\n", wl)
     if m:
         wl = wl[:m.end()] + "\n" + entry + wl[m.end():].lstrip("\r\n")
@@ -527,7 +615,7 @@ def add_worklog(sig, omo_msg):
     p.write_bytes(wl.encode("utf-8"))
 
 
-def commit_and_push(sig, omo_msg, do_push=True):
+def commit_and_push(sig, omo_msg, do_push=True, wind_info=None):
     # 只 add 白名单文件，保留 AGENTS.md
     whitelist = [
         "bond_trading_data.json", "bond_yield_data.json", "yield_curve_data.json",
@@ -565,7 +653,7 @@ def commit_and_push(sig, omo_msg, do_push=True):
         return {"pushed": False, "commit": None, "online_verified": None, "changed_files": []}
     changed = non_dv + ["data_version.json"]
 
-    add_worklog(sig, omo_msg)
+    add_worklog(sig, omo_msg, wind_info=wind_info)
     git("add", *changed, "WORKLOG.md")
     # 再次 fetch 检查并发
     git("fetch", "github", "main", timeout=180)
@@ -629,6 +717,8 @@ def verify_online(sig, local_generated, max_wait_sec=210):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--skip-wind", action="store_true")
+    ap.add_argument("--add-bond", action="append", default=[], help="添加债券：代码:分类")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -638,15 +728,19 @@ def main():
         ensure_repo_and_baseline()
         sync_git_clean()
         sync_source_links()
+        wind_info = None
+        if not args.skip_wind:
+            wind_info = refresh_wind_sources(add_bonds=args.add_bond)
         run_daily_update()
         rec = reconcile()
         omo_changed, omo_msg = update_omo()
         log(omo_msg)
         sig = run_signal_and_tests()
         # 注意：若 OMO 更新了 omo_policy_7d.json，信号是在 OMO 更新后跑的，source_hashes 已包含最新 OMO，顺序正确！
-        res = commit_and_push(sig, omo_msg, do_push=not args.no_push)
+        res = commit_and_push(sig, omo_msg, do_push=not args.no_push, wind_info=wind_info)
         result = {
             "status": "ok",
+            "wind": wind_info,
             "reconcile": rec,
             "omo": {"changed": omo_changed, "msg": omo_msg},
             "signal": sig,

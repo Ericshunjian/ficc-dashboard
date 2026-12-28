@@ -46,5 +46,11 @@
   C:\Users\lihaoran\AppData\Local\Programs\Python\Python313\python.exe C:\Users\lihaoran\AppData\Local\Temp\ficc_pipeline\update_ficc.py
   ```
 - 若 Temp 下脚本不存在，先从本地原目录 `scripts/update_ficc_pipeline.py`（或 GitHub 仓库 `scripts/update_ficc_pipeline.py`）复制到 `C:\Users\lihaoran\AppData\Local\Temp\ficc_pipeline\update_ficc.py` 再运行；脚本内部全部使用绝对路径（持久工作仓库在 `Temp\ficc_pipeline\repo`），从哪运行效果相同。
+- **前置 Wind MCP 自动刷源（2026-12-28 起默认开启）**：管线先运行 `wind_excel_updater.py` 直连 Wind Alice HTTP MCP，把纯数值版源文件写到 `C://Users//lihaoran//AppData//Local//Temp//ficc_pipeline//wind_excel//`（`FICC原始数据（现券）.xlsx`、`FICC原始数据（衍生品、收益率曲线）.xlsx`、`TL.CFE.xlsx`、持续累积的 `TL_1min.csv`），并通过 `FICC_FICC_EXCEL` / `FICC_CURVE_EXCEL` / `FICC_TL_OHLC_FILE` 环境变量交给 `daily_update.py` 读取。**不再依赖手动刷新 D 盘 Wind 插件公式，也不直接覆盖 D 盘原件**。
+  - D 盘与桌面回写：用户双击桌面 `同步FICC到D盘和桌面.bat` 可把上述纯数值文件同步到 `D://工作1//研究课题//收益率曲线//` 和桌面（首次自动把原公式版备份到 `D://工作1//研究课题//收益率曲线//备份_Wind插件原件//`，备份永不覆盖）；`打开FICC纯数值数据文件夹.bat` 直接打开工作目录。
+  - Wind 密钥存放于 `C://Users//lihaoran//.windalice_key`（严禁提交进 git）；脚本与 EDB 固定代码配置备份在仓库 `scripts/wind_mcp/`。
+  - 各序列按 Wind 实际已发布最新交易日对齐（如期货/SHIBOR 有当日值、中债估值 T 日傍晚才出则仍末于前一交易日），不用 0 或前值凑数；汇报时说明各序列末日。
+  - **用户说「添加债券代码 XXXX」**：直接运行 `python ...\update_ficc.py --add-bond XXXX`（可多次 `--add-bond`；可加 `:分类` 如 `250011.IB:7-10年国债`，不指定则老券保持原分类、新券按国债/国开与剩余期限自动推断分组），脚本会回填该券当年全部中债估值历史并随管线更新上线。单独刷源不加仓可用 `wind_excel_updater.py --add-bond XXXX`。
+  - 排障可选 `--skip-wind`（跳过 Wind 预刷新，仅离线调试用，正常每日更新禁用）。
 - 管线内置：自愈建仓/ff-only 对齐远程（含并发检测）→ 增量预处理与数据更新（自动处理 merged 基线）→ 机构/回购零和勾稽硬闸门 → 央行官网公告自动抓取与 OMO 核验维护（隔夜下调自动同步7天锚、上调中止转人工）→ 3T-TL 信号推进与 `unittest` 测试 → `data_version.json`（25项）一致性 → 语义幂等（仅时间戳变化不空推、无实质变化不空 commit）→ 按本规范更新 WORKLOG → push → GitHub Pages 线上生效轮询。
 - 脚本运行完会输出 `===RESULT_JSON_BEGIN=== ... ===RESULT_JSON_END===`，直接向用户汇报其中的数据末日、勾稽、OMO、贝叶斯/Ridge 信号、`pushed` 与 `online_verified` 即可。若报隔夜上调或勾稽失败/信号 healthy=false（如曲线源未导出），按提示转告用户处理，不要强行绕过。
