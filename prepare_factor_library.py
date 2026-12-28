@@ -40,6 +40,7 @@ F_PATH = {
     "merged": "bond_trading_data_merged.json",
     "repo": "repo_trading_data.json",
     "curve": "yield_curve_data.json",
+    "flows": "bond_trading_data.json",
     "out": "factor_library.json",
 }
 
@@ -126,6 +127,86 @@ def _load_merged(prefer_compact=False):
     print("  [info] 使用仓库紧凑JSON：%s → %s 还原 %d 条明细（同源同口径）"
           % (F_PATH["merged"], alt, len(detail)))
     return {"meta": dict(b["meta"]), "detail": detail}
+
+
+
+# ---------------- 交易共识度（机构 × 20-30年国债，基于 flows 买卖成交额） ----------------
+# C = 净买入 / (|买入| + |卖出|)，C ∈ [-1, +1]：+1 做多一致、-1 做空一致、0 多空分歧。
+# 分母为 0（当日无买卖成交）记缺失 None，不当成 0（0 表示分歧而非无交易）。
+# 变体事前锁定（不做参数网格挑选）：
+#   raw 日度 C / ma5 5日均值(窗口有效值>=3) / chg5 MA5的5日变动 / turnover 成交额（仅辅助参考）
+CONSENSUS_VARIANTS = [
+    ("raw", "共识度", "无量纲",
+     "C = 净买入/(|买入|+|卖出|)，∈[-1,1]：+1做多一致、-1做空一致、0分歧；成交额=0记缺失"),
+    ("ma5", "共识度MA5", "无量纲",
+     "日度C的5日均值（窗口内有效值≥3才计，跳过除零缺失日），读共识主状态"),
+    ("chg5", "共识度MA5变动5日", "无量纲",
+     "C_MA5(t) − C_MA5(t−5)：共识边际凝聚（正值上升）或松动（负值下降）"),
+    ("turnover", "成交额", "亿元",
+     "|买入|+|卖出|（亿元，辅助参考量，衡量共识是在放量还是缩量上形成）"),
+]
+
+
+def build_consensus(idx, n, bond_type="国债", tenor="20-30年"):
+    """从 bond_trading_data.json 的 flows（dense_v1，卖出存负值）计算交易共识度。"""
+    fl = _load(F_PATH["flows"]).get("flows")
+    variants_meta = [v[1] for v in CONSENSUS_VARIANTS]
+    if not fl or not fl.get("dates"):
+        return [], {"institutions": [], "variants": variants_meta}
+    dates_f = fl["dates"]
+    n_b, n_i, n_m = len(fl["bond_types"]), len(fl["institutions"]), len(fl["maturities"])
+    if bond_type not in fl["bond_types"] or tenor not in fl["maturities"]:
+        raise ValueError(f"flows 缺少 {bond_type} 或 {tenor} 维度")
+    bi, mi = fl["bond_types"].index(bond_type), fl["maturities"].index(tenor)
+    stride_d = n_b * n_i * n_m
+    buy, sell = fl["buy"], fl["sell"]
+    out = []
+    for ii, inst in enumerate(fl["institutions"]):
+        raw_c, turn_v = [], []
+        for di in range(len(dates_f)):
+            p = di * stride_d + bi * n_i * n_m + ii * n_m + mi
+            b = float(buy[p])
+            s_abs = abs(float(sell[p]))  # sell 存为负值，取绝对值得卖出额
+            denom = b + s_abs
+            turn_v.append(round(denom, 2))
+            raw_c.append((b - s_abs) / denom if denom > 0 else None)
+        ma5 = []
+        for j in range(len(dates_f)):
+            win = [x for x in raw_c[max(0, j - 4):j + 1] if x is not None]
+            ma5.append(sum(win) / len(win) if len(win) >= 3 else None)
+        series_by_kind = {"raw": raw_c, "ma5": ma5, "turnover": turn_v}
+        chg5 = [None] * len(dates_f)
+        for j in range(5, len(dates_f)):
+            if ma5[j] is not None and ma5[j - 5] is not None:
+                chg5[j] = ma5[j] - ma5[j - 5]
+        series_by_kind["chg5"] = chg5
+        # 全历史在该券种期限档零成交的机构（如货币市场基金）整组跳过
+        if max(turn_v) <= 0:
+            continue
+
+        for kind, vlabel, unit, formula in CONSENSUS_VARIANTS:
+            nd = 2 if kind == "turnover" else 4
+            full = [None] * n
+            src = series_by_kind[kind]
+            for di, d in enumerate(dates_f):
+                li = idx.get(d)
+                if li is not None and src[di] is not None:
+                    full[li] = round(src[di], nd)
+            nz = [i for i, v in enumerate(full) if v is not None]
+            if not nz:
+                continue
+            i0 = nz[0]
+            out.append({
+                "key": f"{inst}|{kind}",
+                "inst": inst, "bt": bond_type, "tenor": tenor,
+                "kind": kind, "variant": vlabel,
+                "name": f"共识·{inst}·{vlabel}",
+                "unit": unit, "formula": formula,
+                "i0": i0, "v": full[i0:nz[-1] + 1],
+            })
+    active_insts = [i for i in fl["institutions"] if any(r["inst"] == i for r in out)]
+    return out, {"institutions": active_insts, "variants": variants_meta}
+
 
 
 def build(prefer_compact=False):
@@ -294,6 +375,9 @@ def build(prefer_compact=False):
     insts = merged["meta"]["institutions"]
     mats = merged["meta"]["maturities"]
 
+    # ---------- 交易共识度（追加在 groups 末尾，不动 groups[0..4] 下标） ----------
+    consensus_out, cmeta = build_consensus(idx, n)
+
     payload = {
         "meta": {
             "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -303,9 +387,11 @@ def build(prefer_compact=False):
                 "cash": "bond_trading_data_merged.json（现券机构净买入，亿元）",
                 "repo": "repo_trading_data.json（质押式回购，亿元 / %）",
                 "curve": "yield_curve_data.json（%，内部存百分数：123.02 = 1.2302%）",
+                "consensus": "bond_trading_data.json → flows（国债20-30年买卖成交额，T+1）",
             },
             "units": {"cash": "亿元", "repo": "亿元 / 百分点", "curve": "%（如 1.6829 = 1.6829%）",
-                      "carry": "bp（券面收益 − 融资成本，按期货组合名义金额加权）"},
+                      "carry": "bp（券面收益 − 融资成本，按期货组合名义金额加权）",
+                      "consensus": "无量纲（C∈[-1,1]）；成交额参考项单位为亿元"},
             "groups": [
                 {"key": "cash", "name": "机构行为 · 现券", "count": len(cash),
                  "dims": {"bond_type": CASH_BOND_TYPES, "institution": insts, "maturity": mats}},
@@ -321,6 +407,9 @@ def build(prefer_compact=False):
                 # ★ carry 追加在末尾：页面多处按 groups[0..3] 硬编码取前四组，插队会错位
                 {"key": "carry", "name": "估值 · Carry 结构", "count": len(carry_out),
                  "dims": {"cat": ["价差", "单边", "分解"]}},
+                {"key": "consensus", "name": "机构行为 · 交易共识度", "count": len(consensus_out),
+                 "dims": {"institution": cmeta["institutions"], "variant": cmeta["variants"],
+                          "bond_type": ["国债"], "maturity": ["20-30年"]}},
             ],
             "note": "L0 原始序列池。变换（MA / 滚动百分位 / Z-score / 差分）在前端实时计算，不预存。",
         },
@@ -330,6 +419,7 @@ def build(prefer_compact=False):
         "curve": curve_out,
         "derived": derived,
         "carry": carry_out,
+        "consensus": consensus_out,
     }
     return payload
 

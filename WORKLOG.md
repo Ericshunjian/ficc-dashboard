@@ -11,6 +11,16 @@
 
 按照 AGENTS.md 维护：每次完成有实质进展的任务后新增一条，最新在前，保留历史。这里不记录个人账户、实际持仓或受限数据。
 
+### 2026-12-28 11:40（UTC+8） | WorkBuddy / 因子库新增「交易共识度」分组（7机构×4变体，28条）
+- 基线与分支：1555f01 / main
+- 本次目标与状态：已完成（交易共识度入库并接入因子库页面，每日随一键管线自动更新）
+- 改动与产物：`prepare_factor_library.py`（新增 `build_consensus` 与 `consensus` 组，追加于 groups 末尾下标5，不动 groups[0..4]）、`factor_library.html`（新增「交易共识度」标签页、机构/变体筛选、公式卡与说明）、`factor_library.json`（+28 条）、`data_version.json`（同步 size/last_updated）、WORKLOG.md
+- 公式与口径：C = 净买入 / (|买入|+|卖出|)，区间 [-1,1]，+1 做多一致、-1 做空一致、0 分歧；标的为国债 20-30年；数据源 `bond_trading_data.json` 的 `flows`（买入正、卖出负，2021-06-03 起，T+1）。成交额=0 记缺失不当 0；变体事前锁定为 日度C / C_MA5（窗口有效值≥3）/ C_chg5（MA5 的5日变动）/ 成交额（辅助参考），货币基金 20-30年国债历史成交额全为 0 故整组跳过，7家×4=28 条
+- 结论与核心指标：12-25 基金 C=-0.0035、C_MA5=0.0692、C_chg5=+0.0325、成交额 436.97 亿；既有 5 组（cash/repo/curve/derived/carry 共 816 条）逐项断言零变化；未混入 `load_library` 的候选筛选池与因子体检
+- 验证：信号回归 `python -m unittest tests.test_curve_signal_daily -v` 7/7 通过；`prepare_curve_signal_daily.py` 实测 healthy=true、changed=false、library_changed=false（幂等）；playwright-core+Edge E2E 全过（28候选、7机构筛选、4变体筛选、卡片公式与双图渲染、现券组219回归、0 JS 报错）并目检截图
+- 遗留问题与风险：共识度单因子对未来5-10日30Y收益率方向 LAG=1 非重叠 Spearman IC 约 -0.08~-0.11（方向对、未显著），定位为状态刻度而非独立强信号
+- 下一步：若后续想纳入因子体检或筛选候选池，在 prepare_factor_checkup.load_library 增加该组并跑 FICC_UPDATE_CHECKUP=1 即可
+
 ### 2026-12-28 09:50（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）
 - 基线与分支：ddede24 / main
 - 本次目标与状态：已完成（数据推进至 2026-12-25，曲线信号推进至 2026-12-25，healthy=true）
