@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>超长债情绪温度计 · FICC 辅助分析平台</title>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/hammer.min.js"></script>
+<script src="vendor/chartjs-plugin-zoom.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f6fa; --panel: #ffffff; --text: #2c3e50; --text2: #7f8c8d;
+    --border: #e8ecf1; --primary: #5470c6; --primary-light: #e8edff;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06); --radius: 8px;
+    --up: #d64541; --down: #1e9e5a;
+    --z0: #1f6fb2; --z1: #6baed6; --z2: #eceff3; --z3: #f5a45b; --z4: #d95f02;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5;
+  }
+  a { color: var(--primary); text-decoration: none; }
+  .container { max-width: 1420px; margin: 0 auto; padding: 18px 22px 36px; }
+  .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+  .topbar h1 { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .topbar .sub { color: var(--text2); font-size: 12px; margin-top: 5px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .badge { background: #fff; border: 1px solid var(--border); border-radius: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); }
+  .badge b { font-weight: 600; }
+  .btn { padding: 6px 13px; border: 1px solid var(--border); background: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--text); font-family: inherit; }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn.pri { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .warn-banner { background: #fff8e6; border: 1px solid #f3d28b; color: #8a5a00; padding: 9px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 12px; display: none; }
+  .grid { display: grid; gap: 14px; }
+  .top-grid { grid-template-columns: 1.85fr 1fr; }
+  .anchor-grid { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
+  .two-grid { grid-template-columns: 1fr 1fr; }
+  .card { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid rgba(232,236,241,0.6); padding: 16px 18px; }
+  .card h2 { font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .card h3 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .hint { font-size: 11.5px; color: var(--text2); font-weight: 400; }
+  .mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mt16 { margin-top: 16px; }
+  .sec-title { font-size: 16px; font-weight: 600; margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .sec-title .hint { font-weight: 400; }
+
+  /* thermometer card */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 12px; }
+  .kpi { background: #f8f9fc; border-radius: 6px; padding: 10px 12px; }
+  .kpi .lbl { font-size: 11.5px; color: var(--text2); }
+  .kpi .val { font-size: 23px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .zone-pill { display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: 14px; font-weight: 700; }
+  .zone-0 { background: rgba(31,111,178,0.14); color: var(--z0); }
+  .zone-1 { background: rgba(107,174,214,0.18); color: #347aa8; }
+  .zone-2 { background: #eceff3; color: #4c5866; }
+  .zone-3 { background: rgba(245,164,91,0.18); color: #c86a17; }
+  .zone-4 { background: rgba(217,95,2,0.16); color: var(--z4); }
+  .mini-tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .mini-tbl th, .mini-tbl td { padding: 5px 6px; border-bottom: 1px solid #f0f2f5; text-align: right; }
+  .mini-tbl th:first-child, .mini-tbl td:first-child { text-align: left; }
+  .mini-tbl th { background: #fafbfc; color: var(--text2); font-weight: 600; font-size: 11.5px; }
+  .pos-txt { color: var(--up); } .neg-txt { color: var(--down); } .muted { color: var(--text2); }
+
+  /* futures card */
+  .fut-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .fut-item { background: #f8f9fc; border-radius: 6px; padding: 10px 12px; }
+  .fut-item .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .fut-item .t { color: var(--text2); font-size: 12px; }
+  .fut-item .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar-pct { height: 6px; background: #e8ecf1; border-radius: 3px; overflow: hidden; margin-top: 7px; position: relative; }
+  .bar-pct > i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--primary); border-radius: 3px; }
+
+  /* anchors */
+  .z-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+  .z-pos { background: rgba(214,69,65,0.10); color: var(--up); }
+  .z-neg { background: rgba(30,158,90,0.10); color: var(--down); }
+  .anchor-big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+  .div-banner { background: linear-gradient(90deg, #f3f6ff, #f8fbff); border-left: 4px solid var(--primary); padding: 10px 14px; border-radius: 6px; margin-top: 12px; font-size: 12.5px; }
+
+  /* tabs & segmented */
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; background: #fff; padding: 5px 12px; font-size: 12px; cursor: pointer; color: var(--text2); font-family: inherit; }
+  .seg button.on { background: var(--primary); color: #fff; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cv-wrap { height: 360px; position: relative; margin-top: 10px; }
+  .cv-wrap.mid { height: 310px; }
+
+  table.data { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  table.data th, table.data td { padding: 7px 8px; border-bottom: 1px solid #eef1f5; text-align: right; white-space: nowrap; }
+  table.data th { background: #fafbfc; color: var(--text2); font-weight: 600; position: sticky; top: 0; }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  table.data tr:hover td { background: #f8faff; }
+  table.data tr.hl td { background: #fff8ee; }
+  .tbl-scroll { overflow-x: auto; max-height: 620px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 10px; }
+
+  details { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 16px; margin-top: 14px; border: 1px solid var(--border); }
+  details summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--primary); }
+  .note-list { margin: 8px 0 0 18px; color: var(--text2); font-size: 12px; line-height: 1.75; }
+  .footer { margin-top: 22px; color: var(--text2); font-size: 11.5px; text-align: center; line-height: 1.8; }
+
+  @media (max-width: 1080px) {
+    .top-grid, .anchor-grid, .two-grid { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div>
+      <h1>🌡️ 超长债情绪温度计</h1>
+      <div class="sub">换手率（热度）· 机构共识（共识）· 交易拥挤度（风险）三锚合成，刻画 20–30Y / 30Y 国债交易情绪与所处周期位置</div>
+      <div class="badges" id="metaBadges"></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn" onclick="exportHistoryCsv()">导出全量历史 CSV</button>
+      <a class="btn" href="index.html">← 返回首页</a>
+    </div>
+  </div>
+
+  <div class="warn-banner" id="warnBanner"></div>
+
+  <!-- 顶部：主温度计 + 期货端即时副卡 -->
+  <div class="grid top-grid">
+    <div class="card">
+      <h2>
+        <span>主温度计 <span class="hint" id="compDateHint"></span></span>
+        <span class="hint">三锚统一方向后 Z 值等权合成 · 五档边界为近一年 P10/P30/P70/P90</span>
+      </h2>
+      <div id="thermoSvgWrap" class="mt8"></div>
+      <div class="kpi-row" id="mainKpis"></div>
+      <div class="div-banner" id="divBanner"></div>
+      <div class="mt8 hint" style="margin-top:10px;">
+        区间划分（动态分位）：<b>冰点</b> &lt; P10 · <b>观望</b> P10~P30 · <b>温和</b> P30~P70 · <b>积极</b> P70~P90 · <b>强劲</b> &gt; P90。
+        「参考仓位」仅为报告择时规则映射结果（固定阈值 ±0.25），非实盘指令。
+      </div>
+    </div>
+
+    <div class="card" style="border-top:3px solid var(--primary);">
+      <h2><span>⚡ 期货端即时体温（独立副卡）</span><span class="hint" id="futDateHint"></span></h2>
+      <div class="fut-rows" id="futRows"></div>
+      <div class="hint mt12" id="futNote"></div>
+    </div>
+  </div>
+
+  <!-- 三锚仪表 -->
+  <div class="sec-title">三重锚拆解 <span class="hint">方向统一后 Z &gt; 0 表示该锚按报告检验方向偏暖债市，Z &lt; 0 表示偏冷；综合信号取主读数日（与机构共识对齐）</span></div>
+  <div class="grid anchor-grid" id="anchorGrid"></div>
+
+  <!-- 历史走势 -->
+  <div class="sec-title">历史走势与分锚长曲线 <span class="hint">红色=信号升温/情绪偏多方向，绿色=降温方向（仅辅助标识，以数值符号为准）</span></div>
+  <div class="card">
+    <div class="toolbar">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <div class="seg" id="chartTabs">
+          <button data-tab="0" class="on">综合信号与30Y收益率</button>
+          <button data-tab="1">三锚方向统一 Z 对比</button>
+          <button data-tab="2">单锚原始值长历史</button>
+        </div>
+        <div id="rawAnchorSelector" style="display:none;">
+          <select id="rawSelect" class="btn" style="padding:4px 8px;">
+            <option value="turn">超长债换手率（10DMA / 30DMA）</option>
+            <option value="crowd">交易拥挤度（30DMA）</option>
+            <option value="cons">机构共识度合成（MA10，加权Z）</option>
+          </select>
+        </div>
+        <label class="hint" id="y30ToggleWrap"><input type="checkbox" id="y30Toggle" checked> 叠加 30Y 国债收益率（右轴）</label>
+      </div>
+      <div class="seg" id="rangeSeg">
+        <button data-r="250">近一年</button>
+        <button data-r="750">近三年</button>
+        <button data-r="0" class="on">全部</button>
+      </div>
+    </div>
+    <div class="cv-wrap"><canvas id="mainChart"></canvas></div>
+    <div class="hint mt8" id="chartHint"></div>
+  </div>
+
+  <!-- 近20日读数表 + 校准对照 -->
+  <div class="sec-title">近 20 个交易日每日读数 <span class="hint">与主温度计同一序列（现券机构数据 T+1）</span></div>
+  <div class="card">
+    <div class="toolbar">
+      <div class="hint">换手率 MA30 与拥挤度 MA30 为平滑后原值，共识 MA10 为四机构加权 Z 后平滑值</div>
+      <button class="btn" onclick="exportTableCsv()">导出近 20 日 CSV</button>
+    </div>
+    <div class="tbl-scroll" style="max-height:none;">
+      <table class="data" id="recentTable">
+        <thead>
+          <tr>
+            <th>日期</th><th>换手率 MA30</th><th>共识 MA10</th><th>拥挤度 MA30</th>
+            <th>综合信号</th><th>较上日变动</th><th>近一年分位</th><th>温区</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <details>
+    <summary>复刻口径与报告公开锚点校准对照（诚实误差披露，点击展开）</summary>
+    <div id="calibBody" class="mt12"></div>
+  </details>
+
+  <!-- 择时回测模块 -->
+  <div class="sec-title">报告择时规则历史回测对照 <span class="hint">双阈值突破叠加 70% 中性仓 · 含扣交易成本前后对比 · 非买卖指令</span></div>
+  <div class="card" id="btCard">
+    <div id="btRules"></div>
+    <div class="tbl-scroll" style="max-height:none;">
+      <table class="data" id="btSummaryTable">
+        <thead>
+          <tr>
+            <th>方案</th><th>执行时点</th><th>单边成本</th><th>年化收益</th><th>年化波动</th><th>夏普(rf=0)</th>
+            <th>最大回撤</th><th>累计收益</th><th>调仓次数(年均)</th><th>满仓/中性/空仓</th><th>年化超额</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3 class="mt16">净值曲线对照 <label class="hint" style="margin-left:12px;font-weight:400;"><input type="checkbox" id="t1CurveToggle"> 叠加「严格 T+1 收盘执行、扣 5bp」净值线</label></h3>
+    <div class="cv-wrap mid"><canvas id="btChart"></canvas></div>
+    <h3 class="mt16">分年度收益（%，几何复合收益）</h3>
+    <div class="tbl-scroll" style="max-height:none;">
+      <table class="data" id="btYearlyTable">
+        <thead>
+          <tr><th>年份</th><th>买入持有基准</th><th>择时 T收盘·0成本</th><th>择时 T收盘·扣5bp</th><th>择时 T+1·扣5bp</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer" id="footerText"></div>
+</div>
+
+<script>
+const ZONES = ['冰点', '观望', '温和', '积极', '强劲'];
+const ZONE_COLORS = ['#1f6fb2', '#6baed6', '#eceff3', '#f5a45b', '#d95f02'];
+const ZONE_TEXT = ['#ffffff', '#ffffff', '#4c5866', '#6a3500', '#ffffff'];
+const ZONE_BG_RGBA = [
+  'rgba(31,111,178,0.085)', 'rgba(107,174,214,0.11)', 'rgba(236,239,243,0.45)',
+  'rgba(245,164,91,0.11)', 'rgba(217,95,2,0.11)'
+];
+
+let D = null;
+let mainChart = null, btChart = null;
+let curTab = 0, curRange = 0;
+
+function fnum(v, d = 3, sign = false) {
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  const s = Number(v).toFixed(d);
+  return sign && Number(v) > 0 ? '+' + s : s;
+}
+function pctFmt(v, d = 1, sign = false) {
+  return v === null || v === undefined ? '—' : fnum(v, d, sign) + '%';
+}
+function chgHtml(v, unit = '', dec = 3, invert = false) {
+  if (v === null || v === undefined) return '<span class="muted">—</span>';
+  const cls = v > 0 ? 'pos-txt' : (v < 0 ? 'neg-txt' : 'muted');
+  const arrow = v > 0 ? '▲ ' : (v < 0 ? '▼ ' : '');
+  return `<span class="${cls}">${arrow}${fnum(Math.abs(v), dec)}${unit}</span>`;
+}
+
+const zoneBgPlugin = {
+  id: 'zoneBgPlugin',
+  beforeDatasetsDraw(chart, args, opts) {
+    const zones = opts.zones;
+    if (!zones || !zones.length) return;
+    const {ctx, chartArea, scales} = chart;
+    if (!chartArea || !scales.x) return;
+    ctx.save();
+    const xs = scales.x;
+    const n = zones.length;
+    for (let i = 0; i < n; i++) {
+      const z = zones[i];
+      if (z === null || z === undefined || z < 0) continue;
+      const left = i === 0 ? chartArea.left : (xs.getPixelForValue(i - 1) + xs.getPixelForValue(i)) / 2;
+      const right = i === n - 1 ? chartArea.right : (xs.getPixelForValue(i) + xs.getPixelForValue(i + 1)) / 2;
+      if (right < chartArea.left || left > chartArea.right) continue;
+      ctx.fillStyle = ZONE_BG_RGBA[z] || 'rgba(0,0,0,0)';
+      ctx.fillRect(Math.max(left, chartArea.left), chartArea.top, Math.min(right, chartArea.right) - Math.max(left, chartArea.left), chartArea.bottom - chartArea.top);
+    }
+    ctx.restore();
+  }
+};
+Chart.register(zoneBgPlugin);
+
+function renderThermoBar(L) {
+  const W = 920, H = 150, padL = 18, padR = 18, bw = W - padL - padR;
+  let xmin = Math.min(-1.5, (L.q10 ?? -0.6) - 0.2);
+  let xmax = Math.max(1.5, (L.q90 ?? 0.7) + 0.2);
+  const scale = x => padL + Math.max(0, Math.min(1, (x - xmin) / (xmax - xmin))) * bw;
+  const qs = [L.q10, L.q30, L.q70, L.q90];
+  const xsB = qs.map(q => q === null || q === undefined ? null : scale(q));
+  const bounds = [padL];
+  for (const x of xsB) bounds.push(x === null ? null : x);
+  bounds.push(padL + bw);
+
+  // 若部分分位缺失退化为固定报告刻度
+  const useB = bounds.every(x => x !== null);
+  const b = useB ? bounds : [padL, scale(-0.6), scale(-0.25), scale(0.25), scale(0.7), padL + bw];
+  // 确保单调递增
+  for (let i = 1; i < b.length; i++) if (b[i] < b[i - 1] + 2) b[i] = b[i - 1] + 2;
+
+  const compX = L.comp === null ? padL + bw / 2 : Math.max(padL, Math.min(padL + bw, scale(L.comp)));
+  const yTop = 42, barH = 42, yBot = yTop + barH;
+  let rects = '', texts = '', ticks = '';
+  for (let i = 0; i < 5; i++) {
+    const x0 = b[i], x1 = b[i + 1];
+    rects += `<rect x="${x0.toFixed(1)}" y="${yTop}" width="${(x1 - x0).toFixed(1)}" height="${barH}" fill="${ZONE_COLORS[i]}"/>`;
+    if (x1 - x0 > 44) {
+      texts += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${yTop + 25}" text-anchor="middle" font-size="13" font-weight="600" fill="${ZONE_TEXT[i]}">${ZONES[i]}</text>`;
+    }
+    if (i > 0) {
+      const lbl = qs[i - 1] !== null && qs[i - 1] !== undefined ? fnum(qs[i - 1], 2, true) : fnum([-0.6, -0.25, 0.25, 0.7][i - 1], 2, true);
+      const tag = ['P10', 'P30', 'P70', 'P90'][i - 1];
+      ticks += `<line x1="${b[i]}" y1="${yBot}" x2="${b[i]}" y2="${yBot + 6}" stroke="#99a3b0" stroke-width="1"/>
+        <text x="${b[i].toFixed(1)}" y="${yBot + 20}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2c3e50">${lbl}</text>
+        <text x="${b[i].toFixed(1)}" y="${yBot + 33}" text-anchor="middle" font-size="10" fill="#7f8c8d">${tag}</text>`;
+    }
+  }
+  const zeroX = scale(0);
+  ticks += `<line x1="${zeroX}" y1="${yBot}" x2="${zeroX}" y2="${yBot + 5}" stroke="#7f8c8d" stroke-width="1"/><text x="${zeroX}" y="${yBot + 20}" text-anchor="middle" font-size="10.5" fill="#7f8c8d">0</text>`;
+
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="img" aria-label="超长债温度计色带">
+    <defs><clipPath id="thermoClip"><rect x="${padL}" y="${yTop}" width="${bw}" height="${barH}" rx="20" ry="20"/></clipPath></defs>
+    <g clip-path="url(#thermoClip)">${rects}</g>
+    ${texts}
+    <rect x="${padL}" y="${yTop}" width="${bw}" height="${barH}" rx="20" ry="20" fill="none" stroke="#dde2ea" stroke-width="1"/>
+    <line x1="${compX.toFixed(1)}" y1="${yTop - 6}" x2="${compX.toFixed(1)}" y2="${yBot + 4}" stroke="#1c2833" stroke-width="2.6"/>
+    <polygon points="${(compX - 6).toFixed(1)},${yTop - 13} ${(compX + 6).toFixed(1)},${yTop - 13} ${compX.toFixed(1)},${yTop - 4}" fill="#1c2833"/>
+    <text x="${Math.max(padL + 28, Math.min(padL + bw - 28, compX)).toFixed(1)}" y="16" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1c2833">${fnum(L.comp, 3, true)}</text>
+    ${ticks}
+  </svg>`;
+  document.getElementById('thermoSvgWrap').innerHTML = svg;
+}
+
+function renderTop() {
+  const L = D.latest, M = D.meta;
+  document.getElementById('metaBadges').innerHTML = [
+    `<span class="badge">综合温度日期：<b>${L.date}</b>（机构 T+1）</span>`,
+    `<span class="badge">换手/拥挤行情至：<b>${L.market_asof}</b></span>`,
+    `<span class="badge">指数至：<b>${M.idx30_end || '—'}</b></span>`,
+    `<span class="badge">有效信号起点：<b>${M.comp_start}</b>（完整覆盖 2022 年起）</span>`,
+    `<span class="badge">Wind 自动刷新：<b>${M.wind_refresh_ok ? '正常' : '本次未刷新/离线'}</b></span>`
+  ].join('');
+
+  if (M.warnings && M.warnings.length) {
+    const wb = document.getElementById('warnBanner');
+    wb.style.display = 'block';
+    wb.innerHTML = '<b>数据提示：</b>' + M.warnings.map(x => String(x).replace(/</g, '&lt;')).join('<br>');
+  }
+
+  document.getElementById('compDateHint').textContent = `读数截至 ${L.date}（已连续 ${L.days_in_zone} 个信号日处于「${L.zone_name}」）`;
+  renderThermoBar(L);
+
+  const posTxt = L.pos_rule === 1.0 ? '100%（满仓档）' : (L.pos_rule === 0.0 ? '0%（空仓档）' : '70%（中性档）');
+  const chg1Cls = L.chg1 > 0 ? 'pos-txt' : (L.chg1 < 0 ? 'neg-txt' : 'muted');
+  const chg5Cls = L.chg5 > 0 ? 'pos-txt' : (L.chg5 < 0 ? 'neg-txt' : 'muted');
+  document.getElementById('mainKpis').innerHTML = `
+    <div class="kpi"><div class="lbl">综合信号</div><div class="val" style="color:#5470c6;">${fnum(L.comp, 3, true)}</div>
+      <div class="sub">较上日 <span class="${chg1Cls}">${fnum(L.chg1, 3, true)}</span></div></div>
+    <div class="kpi"><div class="lbl">近一年滚动分位</div><div class="val">${L.pct1y === null ? '—' : L.pct1y.toFixed(1) + '%'}</div>
+      <div class="sub">近 ${M.params.band_window} 个信号日经验分位</div></div>
+    <div class="kpi"><div class="lbl">当前温区</div><div class="val"><span class="zone-pill zone-${L.zone}">${L.zone_name}</span></div>
+      <div class="sub">P30~P70 为温和区</div></div>
+    <div class="kpi"><div class="lbl">较 5 个信号日前</div><div class="val" style="font-size:21px;" id="chg5Box"></div>
+      <div class="sub">5 个有效信号日变化</div></div>
+    <div class="kpi"><div class="lbl">报告规则映射仓位</div><div class="val" style="font-size:20px;">${posTxt}</div>
+      <div class="sub">固定 ±0.25 阈值，非实盘指令</div></div>`;
+  document.getElementById('chg5Box').innerHTML = `<span class="${chg5Cls}">${fnum(L.chg5, 3, true)}</span>`;
+  document.getElementById('divBanner').innerHTML = `<b>三锚共振 / 背离读法：</b>${L.divergence}`;
+
+  // 期货副卡
+  const F = D.futures || {};
+  document.getElementById('futDateHint').textContent = `源表截至 ${F.asof || '—'}`;
+  const rows = [];
+  if (F.tl) {
+    rows.push(`<div class="fut-item"><div class="top"><span class="t">TL 主力收盘（${F.tl.date}）</span><span class="v">${fnum(F.tl.value, 3)}</span></div>
+      <div class="hint mt8">日涨跌 ${chgHtml(F.tl.chg1_pct, '%', 3)} · 近 5 日 ${chgHtml(F.tl.chg5_pct, '%', 3)}</div></div>`);
+  }
+  if (F.irr) {
+    rows.push(`<div class="fut-item"><div class="top"><span class="t">30Y 期货 IRR</span><span class="v">${fnum(F.irr.value, 3)}%</span></div>
+      <div class="bar-pct"><i style="width:${Math.max(2, Math.min(100, F.irr.pct250 || 0))}%;"></i></div>
+      <div class="hint mt8">近一年分位 ${pctFmt(F.irr.pct250)} · 较 20 日前 ${fnum(F.irr.chg20_bp, 1, true)}bp</div></div>`);
+  }
+  if (F.spread_bp) {
+    rows.push(`<div class="fut-item"><div class="top"><span class="t">期现利差（30Y 期货隐含利率 − 30Y 国债收益率）</span><span class="v">${fnum(F.spread_bp.value, 2, true)} bp</span></div>
+      <div class="bar-pct"><i style="width:${Math.max(2, Math.min(100, F.spread_bp.pct250 || 0))}%;"></i></div>
+      <div class="hint mt8">近一年分位 ${pctFmt(F.spread_bp.pct250)}（利差为正且偏高=期货相对现货便宜/对冲压力偏大）</div></div>`);
+  }
+  if (F.y30) {
+    rows.push(`<div class="fut-item"><div class="top"><span class="t">30Y 国债中债收益率（${F.y30.date}）</span><span class="v">${fnum(F.y30.value, 4)}%</span></div>
+      <div class="hint mt8">较 5 个交易日前 ${fnum(F.y30.chg5_bp, 2, true)}bp</div></div>`);
+  }
+  document.getElementById('futRows').innerHTML = rows.join('') || '<div class="hint">暂无期货源数据</div>';
+  document.getElementById('futNote').textContent = F.note || '';
+
+  // 三锚卡片
+  const s = D.series;
+  const zCls = z => z > 0 ? 'z-pos' : (z < 0 ? 'z-neg' : '');
+  const anchors = [
+    {
+      title: '① 热度锚 · 超长债换手率（MA30）', dir: '负向因子：换手过热 → 后续价格偏弱',
+      big: L.turn_ma30_pct.toFixed(2) + '%',
+      sub: `当日原始换手率 ${L.turn_raw_pct.toFixed(2)}% · MA10 为 ${L.turn_ma10_pct.toFixed(2)}%`,
+      z: L.z_turn,
+      read: L.z_turn < 0 ? '换手率平滑值高于自身历史均值，交易偏热，对综合温度形成负向拖累。' : '换手率平滑值低于自身历史均值，交易不拥挤过热，对综合温度形成正向支撑。',
+      spotLine: `先行读数（${L.market_asof}）：换手率 MA30 = ${L.spot.turn_ma30_pct.toFixed(2)}%（较主读数日 ${fnum(L.spot.turn_ma30_chg_bp, 1, true)}bp）`
+    },
+    {
+      title: '② 共识锚 · 机构共识度（MA10）', dir: '正向因子：做多共识凝聚 → 偏暖债市',
+      big: fnum(L.cons_ma10, 4, true),
+      sub: `四机构 125 日 Z 加权后 MA10（权重 0.384/0.232/0.205/0.179，中小行取负）`,
+      z: L.z_cons,
+      read: L.z_cons > 0 ? '四类机构交易方向一致性合成偏暖（或空头一致性减弱），支撑温度上行。' : '四类机构交易共识合成偏冷，对温度形成一定拖累。',
+      spotLine: `综合共识当前平滑 Z 为 ${fnum(L.cons_ma10, 3, true)}，再对历史做扩展 Z 得方向统一 Z = ${fnum(L.z_cons, 2, true)}`
+    },
+    {
+      title: '③ 风险锚 · 交易拥挤度（MA30）', dir: '负向因子：过度集中活跃券 → 脆弱性高',
+      big: L.crowd_ma30_pct.toFixed(2) + '%',
+      sub: `当日原始拥挤度见明细表 · 当日成交量前二券占全部 20–30Y 成交量`,
+      z: L.z_cr,
+      read: L.z_cr > 0 ? '当前拥挤度低于自身历史均值（筹码分散度较好/未极端拥挤），按方向统一口径对温度是正贡献。' : '当前拥挤度高于历史均值，头寸集中度高，按报告逻辑提示透支与回调脆弱性。',
+      spotLine: `先行读数（${L.market_asof}）：拥挤度 MA30 = ${L.spot.crowd_ma30_pct.toFixed(2)}%（较主读数日 ${fnum(L.spot.crowd_ma30_chg_pct, 2, true)} 个百分点）`
+    }
+  ];
+  let html = anchors.map(a => `
+    <div class="card">
+      <h2 style="font-size:13.5px;"><span>${a.title}</span></h2>
+      <div class="hint">${a.dir}</div>
+      <div class="anchor-big">${a.big} <span class="z-tag ${zCls(a.z)}" style="font-size:13px;vertical-align:middle;margin-left:6px;">方向统一 Z ${fnum(a.z, 2, true)}</span></div>
+      <div class="hint">${a.sub}</div>
+      <div class="mt8" style="font-size:12.5px;">${a.read}</div>
+      <div class="mt8 hint" style="border-top:1px dashed #e8ecf1;padding-top:7px;">${a.spotLine}</div>
+    </div>`).join('');
+
+  // 用共识明细卡替换第2张里 info 的不足：在三卡下方加一个紧凑四机构条
+  document.getElementById('anchorGrid').innerHTML = html;
+  const instHtml = `
+    <div class="card" style="grid-column: 1 / -1;">
+      <h2 style="font-size:13.5px;">四类机构 20–30Y 国债交易共识明细 <span class="hint" style="margin-left:8px;">C = 净买入 ÷ (|买入|+|卖出|)，+1 做多完全一致、-1 做空完全一致；C&gt;0 偏红（净买一致）、C&lt;0 偏绿（净卖一致）</span></h2>
+      <table class="mini-tbl">
+        <thead><tr><th>机构</th><th>合成权重</th><th>方向处理</th><th>当日原始 C（${L.date}）</th><th>近 5 日发布日均 C（MA5）</th><th>近 20 日均成交额（亿/日）</th></tr></thead>
+        <tbody>${L.inst_cards.map(ic => {
+          const cls = ic.c > 0 ? 'pos-txt' : (ic.c < 0 ? 'neg-txt' : 'muted');
+          const m5cls = ic.c_ma5 > 0 ? 'pos-txt' : (ic.c_ma5 < 0 ? 'neg-txt' : 'muted');
+          return `<tr><td><b>${ic.name}</b>（${ic.full_name}）</td><td>${(ic.weight * 100).toFixed(1)}%</td>
+            <td>${ic.sign < 0 ? '权重取负（IC 为负，机构行为反向）' : '正向权重'}</td>
+            <td class="${cls}" style="font-weight:600;">${fnum(ic.c, 4, true)}</td>
+            <td class="${m5cls}" style="font-weight:600;">${fnum(ic.c_ma5, 4, true)}</td>
+            <td>${ic.turn20_yi !== null ? ic.turn20_yi.toFixed(1) : '—'}</td></tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+  document.getElementById('anchorGrid').insertAdjacentHTML('beforeend', instHtml);
+}
+
+function rangeSliceIndices() {
+  const n = D.dates.length;
+  if (!curRange || curRange >= n) return [0, n];
+  return [n - curRange, n];
+}
+
+function buildMainChart() {
+  if (mainChart) { mainChart.destroy(); mainChart = null; }
+  const [s0, s1] = rangeSliceIndices();
+  const labels = D.dates.slice(s0, s1);
+  const S = D.series;
+  const sl = arr => arr.slice(s0, s1);
+  const datasets = [];
+  let zones = null;
+  let hint = '';
+
+  if (curTab === 0) {
+    zones = sl(S.zone);
+    datasets.push({
+      label: '综合信号', data: sl(S.comp), borderColor: '#5470c6', backgroundColor: '#5470c6',
+      borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.15, yAxisID: 'y', spanGaps: false
+    });
+    datasets.push({
+      label: 'P30 / P70 动态带（上下界虚线）', data: sl(S.q30), borderColor: 'rgba(150,160,175,0.45)',
+      borderWidth: 1, borderDash: [4, 4], pointRadius: 0, yAxisID: 'y', spanGaps: true
+    });
+    datasets.push({
+      label: 'P70 边界', data: sl(S.q70), borderColor: 'rgba(150,160,175,0.45)',
+      borderWidth: 1, borderDash: [4, 4], pointRadius: 0, yAxisID: 'y', spanGaps: true, showInLegend: false
+    });
+    // 隐藏 q30 标签改为两条独立标注
+    datasets[1].label = 'P30 边界';
+    datasets[2].label = 'P70 边界';
+    if (document.getElementById('y30Toggle').checked) {
+      datasets.push({
+        label: '30Y 国债收益率（右轴，%）', data: sl(S.y30), borderColor: '#d95f02', backgroundColor: '#d95f02',
+        borderWidth: 1.3, pointRadius: 0, tension: 0.15, yAxisID: 'y1', spanGaps: true
+      });
+    }
+    hint = '背景色块为每日所处五档温区（动态分位阈值）；灰色虚线为近一年滚动 P30 / P70 边界。橙色线为 30Y 国债收益率（右轴）。';
+  } else if (curTab === 1) {
+    datasets.push({label: '热度锚方向 Z（−换手）', data: sl(S.z_turn), borderColor: '#e67e22', borderWidth: 1.7, pointRadius: 0, tension: 0.12, spanGaps: false});
+    datasets.push({label: '共识锚方向 Z', data: sl(S.z_cons), borderColor: '#5470c6', borderWidth: 1.7, pointRadius: 0, tension: 0.12, spanGaps: false});
+    datasets.push({label: '风险锚方向 Z（−拥挤）', data: sl(S.z_cr), borderColor: '#16a085', borderWidth: 1.7, pointRadius: 0, tension: 0.12, spanGaps: false});
+    datasets.push({label: '综合信号（三锚均值）', data: sl(S.comp), borderColor: '#2c3e50', borderWidth: 2.2, pointRadius: 0, tension: 0.12, spanGaps: false});
+    hint = '三条分锚均已统一方向：数值为正均代表按报告因子方向指向情绪偏暖。三条线的简单平均即为黑色粗线（综合信号）。';
+  } else {
+    const mode = document.getElementById('rawSelect').value;
+    if (mode === 'turn') {
+      datasets.push({label: '换手率 10DMA（%）', data: sl(S.turn_ma10_pct), borderColor: '#6baed6', borderWidth: 1.8, pointRadius: 0, tension: 0.12, spanGaps: true});
+      datasets.push({label: '换手率 MA30（%）', data: sl(S.turn_ma30_pct), borderColor: '#1f6fb2', borderWidth: 2.2, pointRadius: 0, tension: 0.12, spanGaps: true});
+    } else if (mode === 'crowd') {
+      datasets.push({label: '交易拥挤度 MA30（%）', data: sl(S.crowd_ma30_pct), borderColor: '#d95f02', borderWidth: 2.2, pointRadius: 0, tension: 0.12, spanGaps: true});
+    } else {
+      datasets.push({label: '机构共识度合成 MA10（加权 Z）', data: sl(S.cons_s), borderColor: '#5470c6', borderWidth: 2.0, pointRadius: 0, tension: 0.12, spanGaps: true});
+    }
+    if (document.getElementById('y30Toggle').checked) {
+      datasets.push({label: '30Y 国债收益率（右轴，%）', data: sl(S.y30), borderColor: '#7f8c8d', borderWidth: 1.2, borderDash: [5, 3], pointRadius: 0, tension: 0.12, yAxisID: 'y1', spanGaps: true});
+    }
+    hint = mode === 'turn' ? '换手率、拥挤度不依赖机构日报，故可画 2019 年以来的长历史（机构共识受 flows 起点限制从 2021-06 起）。'
+      : (mode === 'crowd' ? '拥挤度 = 当日成交量前二券 ÷ 全部 20–30Y 成交量，MA30 平滑；数据自 2019 年起。' : '机构共识原始 C 自 2021-06-03 起，经 125 日滚动 Z 加权并 MA10 平滑。');
+  }
+
+  const scales = {
+    x: {ticks: {maxTicksLimit: 14, maxRotation: 0, font: {size: 11}}, grid: {display: false}},
+    y: {position: 'left', grid: {color: 'rgba(232,236,241,0.8)'}, ticks: {font: {size: 11}}}
+  };
+  if (datasets.some(ds => ds.yAxisID === 'y1')) {
+    scales.y1 = {position: 'right', grid: {drawOnChartArea: false}, ticks: {font: {size: 11}, color: '#b35c17'}};
+  }
+
+  document.getElementById('chartHint').textContent = hint;
+  mainChart = new Chart(document.getElementById('mainChart').getContext('2d'), {
+    type: 'line',
+    data: {labels, datasets},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: {mode: 'index', intersect: false},
+      plugins: {
+        legend: {position: 'top', labels: {boxWidth: 14, font: {size: 11.5}, filter: item => item.text !== undefined}},
+        tooltip: {backgroundColor: 'rgba(44,62,80,0.92)', padding: 10, bodyFont: {size: 12}},
+        zoom: {wheel: {enabled: false}, drag: {enabled: false}, pinch: {enabled: false}},
+        zoneBgPlugin: {zones}
+      },
+      scales
+    }
+  });
+}
+
+function renderRecentTable() {
+  const rows = D.table20.slice().reverse();
+  const S = D.series, dates = D.dates;
+  const body = rows.map((r, idx) => {
+    const nextOlder = rows[idx + 1];
+    const chg = nextOlder ? r.comp - nextOlder.comp : null;
+    const zName = r.zone !== null && r.zone !== undefined ? ZONES[r.zone] : '—';
+    const zCls = r.zone !== null && r.zone !== undefined ? `zone-${r.zone}` : '';
+    return `<tr>
+      <td><b>${r.date}</b></td>
+      <td>${r.turn_ma30_pct !== null ? r.turn_ma30_pct.toFixed(2) + '%' : '—'}</td>
+      <td>${fnum(r.cons_z, 4, true)}</td>
+      <td>${r.crowd_ma30_pct !== null ? r.crowd_ma30_pct.toFixed(2) + '%' : '—'}</td>
+      <td style="font-weight:700;color:#5470c6;">${fnum(r.comp, 3, true)}</td>
+      <td>${chgHtml(chg, '', 3)}</td>
+      <td>${r.pct1y !== null ? r.pct1y.toFixed(1) + '%' : '—'}</td>
+      <td><span class="zone-pill ${zCls}" style="font-size:12px;padding:1px 8px;">${zName}</span></td>
+    </tr>`;
+  });
+  document.querySelector('#recentTable tbody').innerHTML = body.join('');
+}
+
+function renderCalibration() {
+  const C = D.calibration;
+  const tbl = C.dates.map((d, i) => `<tr>
+    <td>${d}</td><td>${fnum(C.report_vals[i], 3, true)}</td><td style="font-weight:600;">${fnum(C.our_vals[i], 3, true)}</td>
+    <td>${C.report_pcts[i]}%</td><td>${C.our_pcts[i] !== null ? C.our_pcts[i].toFixed(1) + '%' : '—'}</td>
+  </tr>`).join('');
+
+  document.getElementById('calibBody').innerHTML = `
+    <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
+      <div class="kpi"><div class="lbl">5 个公开日信号 RMSE</div><div class="val" style="font-size:22px;">${C.rmse_sig}</div><div class="sub">最大绝对误差约 ${(Math.max(...C.our_vals.map((v, i) => Math.abs(v - C.report_vals[i])))).toFixed(3)}</div></div>
+      <div class="kpi"><div class="lbl">相邻日涨跌方向一致</div><div class="val" style="font-size:22px;">${C.dir_match}</div><div class="sub">2026-09-01~09-04 四次变动方向</div></div>
+      <div class="kpi"><div class="lbl">近一年分位平均绝对差</div><div class="val" style="font-size:22px;">${C.pct_mae} pct</div><div class="sub">分位数窗口与成分券范围差异所致</div></div>
+      <div class="kpi"><div class="lbl">换手率 MA30 IC 复刻</div><div class="val" style="font-size:20px;">${C.turn_ic_ours.ic} <span class="hint">vs ${C.turn_ic_report.ic}</span></div>
+        <div class="sub">滚动 252 日 IC 序列标准差 ${C.turn_ic_ours.std} vs 报告 ${C.turn_ic_report.std}</div></div>
+    </div>
+    <div class="tbl-scroll" style="max-height:none;max-width:680px;">
+      <table class="data"><thead><tr><th>报告锚点日</th><th>报告综合信号</th><th>本地复刻信号</th><th>报告近一年分位</th><th>本地近一年分位</th></tr></thead><tbody>${tbl}</tbody></table>
+    </div>
+    <ul class="note-list">
+      <li><b>窗口最终方案（回答「125 日可不可以」）：</b>共识锚内部 4 家机构的 Z-score 采用 <b>125 个交易日（半年）滚动窗口</b>；最后三因子（换手率 MA30、共识 MA10、拥挤度 MA30）的标准化采用 <b>截至当日的全历史扩展窗口 Z</b>（只用历史数据、无前视），而非固定 250 日滚动窗。</li>
+      <li><b>为什么不直接用 125 日（或 250 日）滚动 Z 做三因子合成：</b>实测用 125 日滚动 Z 时，2026-08 换手率相对前半年均值冲到 +2.3σ，会把 2026-09-04 的综合信号压到约 <b>-1.1</b>（深度偏冷），而报告公开值为 <b>+0.013（温和）</b>；250 日滚动 Z 也算成约 <b>-0.33</b>。改用「共识层 125 日 + 合成层历史扩展 Z」后信号形态与数值均高度贴合，同时综合信号起点提前到 <b>${D.meta.comp_start}</b>，完整覆盖 2022 年至今。</li>
+      <li><b>区间阈值口径：</b>卡片上的 -0.6/-0.25/+0.25/+0.7 对应历史 P10/P30/P70/P90 分位；本地用近 ${D.meta.params.band_window} 个信号日滚动 P10/P30/P70/P90 作为五档边界（当前边界为 ${D.latest.q10}/${D.latest.q30}/${D.latest.q70}/${D.latest.q90}），确保「近一年分位」与「温区颜色」严格一致。</li>
+      <li><b>剩余偏差的诚实来源（不做逐日硬凑）：</b>① 成交额与成交量取 CFETS 银行间（.IB 主代码、剔除交易所重复），报告 Choice 口径含交易所等全市场成交，活跃券成交占比与换手率略有差异；② 机构日报经本地勾稽处理，与 Choice 分机构明细存在口径微差；③ 报告未公开 Z-score 的具体窗口公式，扩展窗口是拟合公开锚点后的一次性口径选择，此后参数锁定不再回改。</li>
+      <li><b>样本起点：</b>本地机构日报 flows 起于 2021-06-03，2019~2021 年分机构数据外部不可得，因此换手率与拥挤度单锚长曲线从 2019 年画起，综合信号从 ${D.meta.comp_start} 起连续有效。</li>
+    </ul>`;
+}
+
+function renderBacktest() {
+  const B = D.backtest;
+  if (!B || !B.available) {
+    document.getElementById('btCard').innerHTML = '<div class="hint">回测数据不足</div>';
+    return;
+  }
+  document.getElementById('btRules').innerHTML = `
+    <div style="background:#f8f9fc;border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.8;">
+      <div><b>样本区间：</b>${B.start} ～ ${B.end}（共 ${B.n_days} 个信号日，${B.years} 年） · <b>标的：</b>${B.rules.target}</div>
+      <div><b>仓位规则：</b>${B.rules.thresholds}（初始仓位 70%）</div>
+      <div><b>成本口径：</b>${B.rules.cost_def}</div>
+      <div><b>执行时点：</b>${B.rules.exec_def}</div>
+      <div><b>指标定义：</b>${B.rules.sharpe_def}</div>
+      <div style="color:#b35c17;"><b>关键局限：</b>${B.rules.caveat}</div>
+    </div>`;
+
+  const body = B.summary.map(r => {
+    const hl = r.key === 'r0_c5' ? ' class="hl"' : '';
+    const ex = r.excess_ann === 0 ? '<span class="muted">—</span>' : `<span class="${r.excess_ann > 0 ? 'pos-txt' : 'neg-txt'}">${fnum(r.excess_ann, 2, true)} pct</span>`;
+    const costTxt = r.key === 'bh' ? '—' : `${r.cost_bp} bp`;
+    return `<tr${hl}>
+      <td>${r.name}</td><td>${r.lag_label}</td><td>${costTxt}</td>
+      <td><b>${pctFmt(r.ann, 2)}</b></td><td>${pctFmt(r.vol, 2)}</td><td>${fnum(r.sharpe, 2)}</td>
+      <td class="neg-txt">${pctFmt(r.mdd, 2)}</td><td>${pctFmt(r.cum, 2)}</td>
+      <td>${r.trades}（${r.trades_per_year}/年）</td><td>${r.pos_pct.map(x => x.toFixed(0) + '%').join(' / ')}</td><td>${ex}</td>
+    </tr>`;
+  });
+  document.querySelector('#btSummaryTable tbody').innerHTML = body.join('');
+
+  const yb = B.yearly.map(y => `<tr><td><b>${y.year}</b></td>
+    <td class="${y.bh >= 0 ? 'pos-txt' : 'neg-txt'}">${pctFmt(y.bh, 2)}</td>
+    <td class="${y.r0_c0 >= 0 ? 'pos-txt' : 'neg-txt'}">${pctFmt(y.r0_c0, 2)}</td>
+    <td class="${y.r0_c5 >= 0 ? 'pos-txt' : 'neg-txt'}">${pctFmt(y.r0_c5, 2)}</td>
+    <td class="${y.r1_c5 >= 0 ? 'pos-txt' : 'neg-txt'}">${pctFmt(y.r1_c5, 2)}</td></tr>`);
+  document.querySelector('#btYearlyTable tbody').innerHTML = yb.join('');
+
+  buildBtChart();
+}
+
+function buildBtChart() {
+  if (btChart) { btChart.destroy(); btChart = null; }
+  const B = D.backtest;
+  const datasets = [
+    {label: '买入持有基准', data: B.navs.bh, borderColor: '#7f8c8d', borderWidth: 1.8, pointRadius: 0, tension: 0.1},
+    {label: '择时 T收盘 · 0成本', data: B.navs.r0_c0, borderColor: '#5470c6', borderWidth: 1.8, pointRadius: 0, tension: 0.1},
+    {label: '择时 T收盘 · 扣5bp单边成本', data: B.navs.r0_c5, borderColor: '#e67e22', borderWidth: 2.0, pointRadius: 0, tension: 0.1}
+  ];
+  if (document.getElementById('t1CurveToggle').checked) {
+    datasets.push({label: '择时 严格T+1收盘 · 扣5bp', data: B.navs.r1_c5, borderColor: '#1e9e5a', borderWidth: 1.8, borderDash: [5, 3], pointRadius: 0, tension: 0.1});
+  }
+  btChart = new Chart(document.getElementById('btChart').getContext('2d'), {
+    type: 'line',
+    data: {labels: B.dates, datasets},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: {mode: 'index', intersect: false},
+      plugins: {
+        legend: {position: 'top', labels: {boxWidth: 14, font: {size: 11.5}}},
+        tooltip: {callbacks: {label: ctx => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(4)}`}},
+        zoom: {wheel: {enabled: false}, drag: {enabled: false}, pinch: {enabled: false}}
+      },
+      scales: {
+        x: {ticks: {maxTicksLimit: 12, maxRotation: 0, font: {size: 11}}, grid: {display: false}},
+        y: {title: {display: true, text: '净值（起点=1）'}, grid: {color: 'rgba(232,236,241,0.8)'}}
+      }
+    }
+  });
+}
+
+function downloadCsv(filename, rows) {
+  const esc = v => {
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const text = '\ufeff' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+  const blob = new Blob([text], {type: 'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+function exportTableCsv() {
+  if (!D) return;
+  const rows = [['日期', '换手率MA30(%)', '共识MA10', '拥挤度MA30(%)', '综合信号', '近一年分位(%)', '温区']];
+  for (const r of D.table20) rows.push([r.date, r.turn_ma30_pct, r.cons_z, r.crowd_ma30_pct, r.comp, r.pct1y, r.zone !== null ? ZONES[r.zone] : '']);
+  downloadCsv(`超长债温度计_近20日_${D.latest.date}.csv`, rows);
+}
+
+function exportHistoryCsv() {
+  if (!D) return;
+  const S = D.series;
+  const rows = [['日期', '综合信号', '温区', '近一年分位(%)', 'P10', 'P30', 'P70', 'P90', '换手率MA30(%)', '拥挤度MA30(%)', '共识MA10', '30Y国债收益率(%)']];
+  for (let i = 0; i < D.dates.length; i++) {
+    if (S.comp[i] === null && S.turn_ma30_pct[i] === null && S.crowd_ma30_pct[i] === null) continue;
+    rows.push([
+      D.dates[i], S.comp[i], S.zone[i] !== null && S.zone[i] !== undefined ? ZONES[S.zone[i]] : '',
+      S.pct1y[i], S.q10[i], S.q30[i], S.q70[i], S.q90[i], S.turn_ma30_pct[i], S.crowd_ma30_pct[i], S.cons_s[i], S.y30[i]
+    ]);
+  }
+  downloadCsv(`超长债温度计_历史_${D.latest.date}.csv`, rows);
+}
+
+function bindEvents() {
+  document.querySelectorAll('#chartTabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chartTabs button').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      curTab = Number(btn.dataset.tab);
+      document.getElementById('rawAnchorSelector').style.display = curTab === 2 ? 'inline-block' : 'none';
+      buildMainChart();
+    });
+  });
+  document.querySelectorAll('#rangeSeg button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      curRange = Number(btn.dataset.r);
+      buildMainChart();
+    });
+  });
+  document.getElementById('y30Toggle').addEventListener('change', buildMainChart);
+  document.getElementById('rawSelect').addEventListener('change', buildMainChart);
+  document.getElementById('t1CurveToggle').addEventListener('change', buildBtChart);
+}
+
+async function init() {
+  bindEvents();
+  try {
+    const r = await fetch('ultralong_thermometer.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    D = await r.json();
+    renderTop();
+    buildMainChart();
+    renderRecentTable();
+    renderCalibration();
+    renderBacktest();
+    document.getElementById('footerText').innerHTML =
+      `数据来源：CFETS 银行间成交（Wind Alice MCP）· 中债-30年国债全价指数（CBA21803.CS）· 本地现券分机构日报（T+1 且经零和勾稽）· FICC 收益率曲线与期货源表<br>` +
+      `页面数据生成时间：${D.meta.generated} · 仅供投研参考与情绪刻度，不构成投资建议，温度计与择时回测均非实盘交易指令`;
+  } catch (e) {
+    document.getElementById('warnBanner').style.display = 'block';
+    document.getElementById('warnBanner').innerHTML = '加载温度计数据失败：' + String(e).replace(/</g, '&lt;');
+  }
+}
+init();
+</script>
+</body>
+</html>

@@ -52,5 +52,5 @@
   - 各序列按 Wind 实际已发布最新交易日对齐（如期货/SHIBOR 有当日值、中债估值 T 日傍晚才出则仍末于前一交易日），不用 0 或前值凑数；汇报时说明各序列末日。
   - **用户说「添加债券代码 XXXX」**：直接运行 `python ...\update_ficc.py --add-bond XXXX`（可多次 `--add-bond`；可加 `:分类` 如 `250011.IB:7-10年国债`，不指定则老券保持原分类、新券按国债/国开与剩余期限自动推断分组），脚本会回填该券当年全部中债估值历史并随管线更新上线。单独刷源不加仓可用 `wind_excel_updater.py --add-bond XXXX`。
   - 排障可选 `--skip-wind`（跳过 Wind 预刷新，仅离线调试用，正常每日更新禁用）。
-- 管线内置：自愈建仓/ff-only 对齐远程（含并发检测）→ 增量预处理与数据更新（自动处理 merged 基线）→ 机构/回购零和勾稽硬闸门 → 央行官网公告自动抓取与 OMO 核验维护（隔夜下调自动同步7天锚、上调中止转人工）→ 3T-TL 信号推进与 `unittest` 测试 → `data_version.json`（25项）一致性 → 语义幂等（仅时间戳变化不空推、无实质变化不空 commit）→ 按本规范更新 WORKLOG → push → GitHub Pages 线上生效轮询。
+- 管线内置：自愈建仓/ff-only 对齐远程（含并发检测）→ 增量预处理与数据更新（自动处理 merged 基线）→ 机构/回购零和勾稽硬闸门 → 央行官网公告自动抓取与 OMO 核验维护（隔夜下调自动同步7天锚、上调中止转人工）→ 3T-TL 信号推进与 `unittest` 测试 → `data_version.json`（25项）一致性 → 超长债情绪温度计日更（`prepare_ultralong_thermometer.py`，非阻断降级）→ 语义幂等（仅时间戳变化不空推、无实质变化不空 commit）→ 按本规范更新 WORKLOG → push → GitHub Pages 线上生效轮询。
 - 脚本运行完会输出 `===RESULT_JSON_BEGIN=== ... ===RESULT_JSON_END===`，直接向用户汇报其中的数据末日、勾稽、OMO、贝叶斯/Ridge 信号、`pushed` 与 `online_verified` 即可。若报隔夜上调或勾稽失败/信号 healthy=false（如曲线源未导出），按提示转告用户处理，不要强行绕过。

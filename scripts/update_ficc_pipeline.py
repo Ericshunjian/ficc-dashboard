@@ -583,7 +583,33 @@ def run_signal_and_tests():
     }
 
 
-def add_worklog(sig, omo_msg, wind_info=None):
+def run_ultralong_thermometer():
+    """超长债情绪温度计日更（非阻断：失败仅记录告警，不影响主数据与 3T-TL 信号推送）。"""
+    out = {"ok": False, "asof": None, "zone": None, "comp": None, "wind_ok": None, "error": None}
+    try:
+        r = run([PY, "prepare_ultralong_thermometer.py"], cwd=REPO, timeout=600, check=False)
+        txt = (r.stdout or "") + "\n" + (r.stderr or "")
+        if r.returncode != 0:
+            out["error"] = f"rc={r.returncode} " + txt[-300:].replace("\n", " ")
+            log(f"超长债温度计更新失败（非阻断）: {out['error']}")
+            return out
+        d = json.loads((REPO / "ultralong_thermometer.json").read_text(encoding="utf-8"))
+        lt = d.get("latest") or {}
+        mt = d.get("meta") or {}
+        out.update({
+            "ok": True,
+            "asof": lt.get("date") or mt.get("comp_asof"),
+            "zone": lt.get("zone_name"),
+            "comp": lt.get("comp"),
+            "wind_ok": mt.get("wind_refresh_ok"),
+        })
+        log(f"超长债温度计: asof={out['asof']} comp={out['comp']} 温区={out['zone']} wind_ok={out['wind_ok']}")
+    except Exception as e:  # noqa: BLE001
+        out["error"] = str(e)[:300]
+        log(f"超长债温度计更新异常（非阻断）: {out['error']}")
+    return out
+
+def add_worklog(sig, omo_msg, wind_info=None, therm_info=None):
     p = REPO / "WORKLOG.md"
     wl = p.read_text(encoding="utf-8") if p.exists() else "# AI 研究与开发交接记录\n"
     now = datetime.now()
@@ -595,6 +621,10 @@ def add_worklog(sig, omo_msg, wind_info=None):
         "- 改动与产物：数据 JSON（含 curve_signal_daily.json、data_version.json、factor_data.json）与 omo_policy_7d.json、WORKLOG.md",
         f"- 结论与核心指标：{omo_msg}；3T-TL 价差 {sig['level']}，贝叶斯预测 {sig['bayes_pred']} 点、信号 {sig['bayes_signal']}（up_prob {sig['bayes_up_prob']}），ridge_original {sig['models_pred']['ridge_original']}、ridge_temporal {sig['models_pred']['ridge_temporal']}",
     ]
+    if therm_info and therm_info.get("ok"):
+        wl_lines.append(
+            f"- 超长债温度计：asof {therm_info.get('asof')}，综合信号 {therm_info.get('comp')}（温区 {therm_info.get('zone')}），Wind 增量刷新 ok={therm_info.get('wind_ok')}"
+        )
     if wind_info:
         wl_lines.append(
             f"- Wind MCP 源数据：现券末 {wind_info['bond_last_date']}、10Y末 {wind_info['y10_last']}、"
@@ -615,13 +645,14 @@ def add_worklog(sig, omo_msg, wind_info=None):
     p.write_bytes(wl.encode("utf-8"))
 
 
-def commit_and_push(sig, omo_msg, do_push=True, wind_info=None):
+def commit_and_push(sig, omo_msg, do_push=True, wind_info=None, therm_info=None):
     # 只 add 白名单文件，保留 AGENTS.md
     whitelist = [
         "bond_trading_data.json", "bond_yield_data.json", "yield_curve_data.json",
         "factor_data.json", "curve_deviation.json", "hs300_volatility_data.json",
         "repo_trading_data.json", "stock_bond_data.json", "factor_library.json",
         "omo_policy_7d.json", "data_version.json", "curve_signal_daily.json",
+        "ultralong_thermometer.json", "ultralong_bond_trade_cache.json",
     ]
     def strip_ts(o):
         if isinstance(o, dict):
@@ -653,7 +684,7 @@ def commit_and_push(sig, omo_msg, do_push=True, wind_info=None):
         return {"pushed": False, "commit": None, "online_verified": None, "changed_files": []}
     changed = non_dv + ["data_version.json"]
 
-    add_worklog(sig, omo_msg, wind_info=wind_info)
+    add_worklog(sig, omo_msg, wind_info=wind_info, therm_info=therm_info)
     git("add", *changed, "WORKLOG.md")
     # 再次 fetch 检查并发
     git("fetch", "github", "main", timeout=180)
@@ -737,13 +768,15 @@ def main():
         log(omo_msg)
         sig = run_signal_and_tests()
         # 注意：若 OMO 更新了 omo_policy_7d.json，信号是在 OMO 更新后跑的，source_hashes 已包含最新 OMO，顺序正确！
-        res = commit_and_push(sig, omo_msg, do_push=not args.no_push, wind_info=wind_info)
+        therm_info = run_ultralong_thermometer()
+        res = commit_and_push(sig, omo_msg, do_push=not args.no_push, wind_info=wind_info, therm_info=therm_info)
         result = {
             "status": "ok",
             "wind": wind_info,
             "reconcile": rec,
             "omo": {"changed": omo_changed, "msg": omo_msg},
             "signal": sig,
+            "ultralong_thermometer": therm_info,
             **res,
             "elapsed_sec": round(time.time() - t0, 1),
         }
