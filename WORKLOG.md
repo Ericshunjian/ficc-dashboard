@@ -20,6 +20,17 @@
 
 按照 AGENTS.md 维护：每次完成有实质进展的任务后新增一条，最新在前，保留历史。这里不记录个人账户、实际持仓或受限数据。
 
+### 2026-12-30 08:51（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）
+- 基线与分支：f698f4e / main
+- 本次目标与状态：已完成（数据推进至 2026-12-29，曲线信号推进至 2026-12-29，healthy=true）
+- 改动与产物：数据 JSON（含 curve_signal_daily.json、data_version.json、factor_data.json）与 omo_policy_7d.json、WORKLOG.md
+- 结论与核心指标：OMO 无新公告（verified_through 维持 2026-12-29）；3T-TL 价差 260.6774，贝叶斯预测 0.0144 点、信号 1（up_prob 0.5106），ridge_original 0.2892、ridge_temporal -0.0062
+- 超长债温度计：asof 2026-12-29，综合信号 -0.2605（温区 温和），Wind 增量刷新 ok=True
+- Wind MCP 源数据：现券末 2026-12-29、10Y末 2026-12-29、DR001末 2026-12-29、IRS-1Y末 2026-12-29、TL日线末 2026-12-29、1分钟末 2026-12-29 15:15:00（累计15639根）
+- 验证：零和勾稽通过；python -m unittest tests.test_curve_signal_daily -v（7/7 通过）；data_version.json 含 25 个文件；AGENTS.md 保留
+- 遗留问题与风险：信号为刻度非实盘指令；本机原项目目录受会话沙箱写限制未直接回写（本管线在 Temp 工作仓库执行并推送 GitHub）
+- 下一步：后续「更新FICC」继续运行本管线脚本
+
 ### 2026-12-29 09:36（UTC+8） | WorkBuddy / FICC 每日数据更新与3T-TL信号推进（一键管线）
 - 基线与分支：8fa47cd / main
 - 本次目标与状态：已完成（数据推进至 2026-12-28，曲线信号推进至 2026-12-28，healthy=true）
